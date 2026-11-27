@@ -19,6 +19,7 @@ from conftest import (
     create_event,
 )
 from eventfy_api.config import Settings
+from eventfy_api.expiration_worker import run_expiration_sweep
 
 
 @pytest.fixture(autouse=True)
@@ -959,6 +960,63 @@ def test_cancellation_after_event_start_is_rejected(
 
     assert cancelled.status_code == 409
     assert cancelled.json()["error"]["code"] == "CANCELLATION_WINDOW_CLOSED"
+
+
+def test_expiration_worker_sweep_is_explicit_and_idempotent(
+    client: TestClient,
+    service_availability: None,
+    test_settings: Settings,
+) -> None:
+    organizer_token = access_token(client, ORGANIZER_EMAIL)
+    event = create_event(client, organizer_token, "Worker expiracao")
+    created = client.post(
+        "/api/reservas",
+        headers={"Authorization": f"Bearer {organizer_token}"},
+        json={
+            "id_evento": event["id_evento"],
+            "id_servico": 1001,
+            "data_inicio": "2030-08-10T18:00:00Z",
+            "data_fim": "2030-08-10T21:00:00Z",
+        },
+    )
+    assert created.status_code == 201, created.text
+    reservation_id = created.json()["id_reserva"]
+
+    with psycopg.connect(test_settings.url_do_banco) as connection:
+        connection.execute(
+            """
+            UPDATE public.reserva
+            SET criado_em = now() - interval '49 hours'
+            WHERE id_reserva = %s
+            """,
+            (reservation_id,),
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        counts = list(
+            executor.map(
+                lambda _: run_expiration_sweep(test_settings),
+                range(2),
+            )
+        )
+    assert sum(counts) == 1
+
+    reservation = client.get(
+        f"/api/reservas/{reservation_id}",
+        headers={"Authorization": f"Bearer {organizer_token}"},
+    )
+    assert reservation.status_code == 200
+    assert reservation.json()["status"] == "EXPIRADA"
+
+    history = client.get(
+        f"/api/reservas/{reservation_id}/historico",
+        headers={"Authorization": f"Bearer {organizer_token}"},
+    )
+    assert history.status_code == 200
+    assert history.json()[-1]["status_novo"] == "EXPIRADA"
+    assert history.json()[-1]["id_usuario"] is None
+
+    assert run_expiration_sweep(test_settings) == 0
 
 
 def test_expiration_job_expires_each_unanswered_stage(
