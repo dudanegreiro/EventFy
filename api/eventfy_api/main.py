@@ -31,6 +31,7 @@ from eventfy_api.errors import ApiError, error_response
 from eventfy_api.expiration_policy import (
     LEGACY_EXPIRATION_HOURS,
     reservation_expiration_hours,
+    reservation_is_expired,
 )
 from eventfy_api.observability import (
     REQUEST_ID_CTX,
@@ -1093,6 +1094,7 @@ def _expiration_started_at(
 def _transition_to_expired(
     connection: psycopg.Connection,
     reservation: dict[str, Any],
+    expiration_hours: int = LEGACY_EXPIRATION_HOURS,
 ) -> None:
     previous_status = reservation["status"]
     connection.execute(
@@ -1117,7 +1119,7 @@ def _transition_to_expired(
         None,
         previous_status,
         "EXPIRADA",
-        "Prazo de resposta expirado.",
+        f"Prazo de {expiration_hours} horas sem resposta expirado.",
     )
     reservation["status"] = "EXPIRADA"
 
@@ -1129,15 +1131,20 @@ def _expire_if_overdue(
 ) -> bool:
     if reservation["status"] not in {"SOLICITADA", "EM_ANALISE", "APROVADA"}:
         return False
-    state_entered_at = _expiration_started_at(connection, reservation)
+    if not reservation_is_expired(
+        datetime.now(timezone.utc),
+        _expiration_started_at(connection, reservation),
+        settings.prazo_expiracao_reserva_horas,
+        contract_created_at=reservation["criado_em"],
+        effective_at=settings.prazo_expiracao_apos,
+    ):
+        return False
     expiration_hours = reservation_expiration_hours(
         settings.prazo_expiracao_reserva_horas,
         contract_created_at=reservation["criado_em"],
         effective_at=settings.prazo_expiracao_apos,
     )
-    if datetime.now(timezone.utc) < state_entered_at + timedelta(hours=expiration_hours):
-        return False
-    _transition_to_expired(connection, reservation)
+    _transition_to_expired(connection, reservation, expiration_hours)
     return True
 
 
@@ -1154,7 +1161,8 @@ def _expire_overdue_reservations(
     lock_clause = "FOR UPDATE OF r SKIP LOCKED" if skip_locked else "FOR UPDATE OF r"
     expired = connection.execute(
         f"""
-        SELECT r.id_reserva, r.status, r.criado_em, sla.estado_desde
+        SELECT r.id_reserva, r.status, r.criado_em, sla.estado_desde,
+               policy.prazo_horas
         FROM public.reserva AS r
         JOIN public.servico AS s ON s.id_servico = r.id_servico
         CROSS JOIN LATERAL (
@@ -1204,7 +1212,11 @@ def _expire_overdue_reservations(
         ),
     ).fetchall()
     for reservation in expired:
-        _transition_to_expired(connection, reservation)
+        _transition_to_expired(
+            connection,
+            reservation,
+            reservation["prazo_horas"],
+        )
     return [reservation["id_reserva"] for reservation in expired]
 
 

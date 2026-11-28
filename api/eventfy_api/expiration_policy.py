@@ -35,3 +35,19 @@ def reservation_expiration_deadline(
         effective_at=effective_at,
     )
     return entered_at + timedelta(hours=hours)
+
+
+def reservation_is_expired(
+    now: datetime,
+    entered_at: datetime,
+    configured_hours: int = LEGACY_EXPIRATION_HOURS,
+    *,
+    contract_created_at: datetime | None = None,
+    effective_at: datetime | None = None,
+) -> bool:
+    return now >= reservation_expiration_deadline(
+        entered_at,
+        configured_hours,
+        contract_created_at=contract_created_at,
+        effective_at=effective_at,
+    )
