@@ -28,6 +28,10 @@ from eventfy_api.domain import (
     service_period_is_available,
 )
 from eventfy_api.errors import ApiError, error_response
+from eventfy_api.expiration_policy import (
+    LEGACY_EXPIRATION_HOURS,
+    reservation_expiration_hours,
+)
 from eventfy_api.observability import (
     REQUEST_ID_CTX,
     configure_logging,
@@ -1001,6 +1005,7 @@ def _reservation_for_user(
     connection: psycopg.Connection,
     reservation_id: int,
     user: dict[str, Any],
+    settings: Settings,
 ) -> dict[str, Any]:
     reservation = connection.execute(
         """
@@ -1034,7 +1039,7 @@ def _reservation_for_user(
             "FORBIDDEN",
             "Voce nao participa desta reserva.",
         )
-    if _expire_if_overdue(connection, reservation):
+    if _expire_if_overdue(connection, reservation, settings):
         connection.commit()
     return reservation
 
@@ -1112,7 +1117,7 @@ def _transition_to_expired(
         None,
         previous_status,
         "EXPIRADA",
-        "Prazo de 48 horas sem resposta expirado.",
+        "Prazo de resposta expirado.",
     )
     reservation["status"] = "EXPIRADA"
 
@@ -1120,15 +1125,17 @@ def _transition_to_expired(
 def _expire_if_overdue(
     connection: psycopg.Connection,
     reservation: dict[str, Any],
+    settings: Settings,
 ) -> bool:
     if reservation["status"] not in {"SOLICITADA", "EM_ANALISE", "APROVADA"}:
         return False
     state_entered_at = _expiration_started_at(connection, reservation)
-    if not reservation_expiration_due(
-        reservation["status"],
-        state_entered_at,
-        datetime.now(timezone.utc),
-    ):
+    expiration_hours = reservation_expiration_hours(
+        settings.prazo_expiracao_reserva_horas,
+        contract_created_at=reservation["criado_em"],
+        effective_at=settings.prazo_expiracao_apos,
+    )
+    if datetime.now(timezone.utc) < state_entered_at + timedelta(hours=expiration_hours):
         return False
     _transition_to_expired(connection, reservation)
     return True
@@ -1136,6 +1143,7 @@ def _expire_if_overdue(
 
 def _expire_overdue_reservations(
     connection: psycopg.Connection,
+    settings: Settings,
     scope_predicate: str | None = None,
     scope_params: tuple[Any, ...] = (),
     *,
@@ -1172,14 +1180,28 @@ def _expire_overdue_reservations(
                        )
                    END AS estado_desde
         ) AS sla
+        CROSS JOIN LATERAL (
+            SELECT CASE
+                       WHEN %s::timestamptz IS NULL OR r.criado_em < %s
+                           THEN %s
+                       ELSE %s
+                   END AS prazo_horas
+        ) AS policy
         WHERE r.ativo
           AND r.status IN ('SOLICITADA', 'EM_ANALISE', 'APROVADA')
-          AND sla.estado_desde <= %s
+          AND sla.estado_desde <= %s - (policy.prazo_horas * interval '1 hour')
           {extra_filter}
         ORDER BY sla.estado_desde, r.id_reserva
         {lock_clause}
         """,
-        (now - RESERVATION_RESPONSE_SLA, *scope_params),
+        (
+            settings.prazo_expiracao_apos,
+            settings.prazo_expiracao_apos,
+            LEGACY_EXPIRATION_HOURS,
+            settings.prazo_expiracao_reserva_horas,
+            now,
+            *scope_params,
+        ),
     ).fetchall()
     for reservation in expired:
         _transition_to_expired(connection, reservation)
@@ -1191,7 +1213,7 @@ def _raise_if_expired(reservation: dict[str, Any]) -> None:
         raise ApiError(
             409,
             "RESERVATION_EXPIRED",
-            "O prazo de 48 horas para responder a reserva expirou.",
+            "O prazo para responder a reserva expirou.",
         )
 
 
@@ -1314,6 +1336,7 @@ def create_reservation(
 def list_reservations(
     user: dict[str, Any] = Depends(get_current_user),
     connection: psycopg.Connection = Depends(get_connection),
+    settings: Settings = Depends(get_settings),
 ) -> list[dict[str, Any]]:
     if user["tipo_usuario"] == "ORGANIZADOR":
         predicate = "r.id_solicitante = %s"
@@ -1324,6 +1347,7 @@ def list_reservations(
 
     if _expire_overdue_reservations(
         connection,
+        settings,
         predicate,
         (user["id_usuario"],),
         skip_locked=False,
@@ -1349,8 +1373,9 @@ def get_reservation(
     reservation_id: int,
     user: dict[str, Any] = Depends(get_current_user),
     connection: psycopg.Connection = Depends(get_connection),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    return _reservation_for_user(connection, reservation_id, user)
+    return _reservation_for_user(connection, reservation_id, user, settings)
 
 
 @app.post(
@@ -1361,8 +1386,9 @@ def begin_analysis(
     reservation_id: int,
     user: dict[str, Any] = Depends(require_role("PRESTADOR")),
     connection: psycopg.Connection = Depends(get_connection),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    reservation = _reservation_for_user(connection, reservation_id, user)
+    reservation = _reservation_for_user(connection, reservation_id, user, settings)
     _raise_if_expired(reservation)
     if not can_transition(reservation["status"], "EM_ANALISE"):
         raise ApiError(
@@ -1399,8 +1425,9 @@ def decide_reservation(
     request: ReservationDecision,
     user: dict[str, Any] = Depends(require_role("PRESTADOR")),
     connection: psycopg.Connection = Depends(get_connection),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    reservation = _reservation_for_user(connection, reservation_id, user)
+    reservation = _reservation_for_user(connection, reservation_id, user, settings)
     _raise_if_expired(reservation)
     if not can_transition(reservation["status"], request.decisao):
         raise ApiError(
@@ -1471,8 +1498,9 @@ def cancel_reservation(
     request: ReservationCancellation,
     user: dict[str, Any] = Depends(require_role("ORGANIZADOR", "PRESTADOR")),
     connection: psycopg.Connection = Depends(get_connection),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    reservation = _reservation_for_user(connection, reservation_id, user)
+    reservation = _reservation_for_user(connection, reservation_id, user, settings)
     _raise_if_expired(reservation)
     status = reservation["status"]
     if not can_cancel_reservation(user["tipo_usuario"], status):
@@ -1531,8 +1559,9 @@ def confirm_reservation(
     reservation_id: int,
     user: dict[str, Any] = Depends(require_role("ORGANIZADOR")),
     connection: psycopg.Connection = Depends(get_connection),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    reservation = _reservation_for_user(connection, reservation_id, user)
+    reservation = _reservation_for_user(connection, reservation_id, user, settings)
     _raise_if_expired(reservation)
     if not can_transition(reservation["status"], "CONFIRMADA"):
         raise ApiError(
@@ -1600,8 +1629,9 @@ def confirm_reservation(
 def expire_overdue_reservations(
     _: dict[str, Any] = Depends(require_role("ADMINISTRADOR")),
     connection: psycopg.Connection = Depends(get_connection),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    reservation_ids = _expire_overdue_reservations(connection)
+    reservation_ids = _expire_overdue_reservations(connection, settings)
     return {
         "quantidade": len(reservation_ids),
         "reservas_expiradas": reservation_ids,
@@ -1616,8 +1646,9 @@ def reservation_history(
     reservation_id: int,
     user: dict[str, Any] = Depends(get_current_user),
     connection: psycopg.Connection = Depends(get_connection),
+    settings: Settings = Depends(get_settings),
 ) -> list[dict[str, Any]]:
-    _reservation_for_user(connection, reservation_id, user)
+    _reservation_for_user(connection, reservation_id, user, settings)
     return connection.execute(
         """
         SELECT h.id_historico, h.id_reserva, h.id_usuario,
