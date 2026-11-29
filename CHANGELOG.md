@@ -14,6 +14,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 
 ### Adicionado
 - EVT-37 (#57) — Health check em `/api/health` retornando situação, versão (`VERSAO_APP`), ambiente e conectividade real com o PostgreSQL (`200`/`503`), cabeçalho `X-Request-ID` e logs JSON estruturados sem dados pessoais com alertas verificáveis para erros críticos (`api/eventfy_api/observability.py` e `tests/test_observability.py`).
+- EVT-10 (#30) — Pipeline de integração contínua (`.github/workflows/ci.yml`) com PostgreSQL 17, runner multiplataforma de migrações (`scripts/db_setup.py`) e especificação do check obrigatório `ci` para proteção da branch `main` em `CONTRIBUTING.md`.
 - EVT-23 (#43) — `TESTES.md` com a estratégia de testes em quatro níveis, 31 casos nas seis áreas críticas (agenda, autenticação, autorização, estados, anexos e auditoria), omissões deliberadas e dúvidas em aberto.
 - EVT-24 (#44) — Roteiro de validação externa com tarefas neutras, registro de observações, rastreabilidade, retorno ao backlog e testes automatizados da estrutura documental.
 - EVT-08 (#28) — Script para restaurar fixtures isoladas e roteiro rastreável da review parcial, com baseline anotada e plano de falha.
