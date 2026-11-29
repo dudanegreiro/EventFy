@@ -17,6 +17,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - EVT-23 (#43) — `TESTES.md` com a estratégia de testes em quatro níveis, 31 casos nas seis áreas críticas (agenda, autenticação, autorização, estados, anexos e auditoria), omissões deliberadas e dúvidas em aberto.
 - EVT-24 (#44) — Roteiro de validação externa com tarefas neutras, registro de observações, rastreabilidade, retorno ao backlog e testes automatizados da estrutura documental.
 - EVT-08 (#28) — Script para restaurar fixtures isoladas e roteiro rastreável da review parcial, com baseline anotada e plano de falha.
+- EVT-29 (#49) — Auditoria de dependências: inventário das 33 dependências (8 diretas e 25 transitivas), fluxo de auditoria proposto em `docs/ci/dependency-audit.yml` (`pip-audit --strict` em pull requests, no `main` e toda semana; a ativação em `.github/workflows/` depende de uma permissão do token), plano de resposta a vulnerabilidades e política de atualização em `docs/SEGURANCA-DEPENDENCIAS.md`; `pytest` atualizado para `>=9.0.3,<10` por causa da PYSEC-2026-1845.
 - EVT-01 (#21) — Quatro vistas arquiteturais, decisões de banco, anexos e autenticação e ambiente local com verificação da conexão ao PostgreSQL.
 - Esquema PostgreSQL 17, migrações versionadas, dados fictícios e script PowerShell para preparar o banco local.
 - Documentação de configuração e acesso ao banco pelo pgAdmin em `docs/DATABASE.md`.
