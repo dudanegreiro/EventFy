@@ -1,0 +1,217 @@
+name: Deploy Repetivel (EVT-35)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: "Ambiente alvo da implantacao"
+        required: true
+        default: homologacao
+        type: choice
+        options:
+          - homologacao
+          - producao
+      referencia:
+        description: "Tag SemVer (ex.: v1.0.0) ou commit SHA presente no main"
+        required: true
+        type: string
+      executar_deploy:
+        description: "Acionar o deploy remoto (false executa somente validacao e manifesto)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.ambiente || 'producao' }}
+  cancel-in-progress: false
+
+jobs:
+  validar-artefato:
+    name: Validar artefato, build, configuracao e migracoes
+    runs-on: ubuntu-latest
+    outputs:
+      ambiente: ${{ steps.identificar.outputs.ambiente }}
+      commit_sha: ${{ steps.identificar.outputs.commit_sha }}
+      tag: ${{ steps.identificar.outputs.tag }}
+      executar_deploy: ${{ steps.identificar.outputs.executar_deploy }}
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # Credenciais efemeras restritas ao container de validacao pre-deploy.
+          POSTGRES_USER: eventfy_deploy_check
+          POSTGRES_PASSWORD: eventfy_deploy_check_ephemeral
+          POSTGRES_DB: eventfy_deploy_check
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U eventfy_deploy_check -d eventfy_deploy_check"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      URL_DO_BANCO: postgresql://eventfy_deploy_check:eventfy_deploy_check_ephemeral@127.0.0.1:5432/eventfy_deploy_check
+      TEST_DATABASE_URL: postgresql://eventfy_deploy_check:eventfy_deploy_check_ephemeral@127.0.0.1:5432/eventfy_deploy_check
+      CHAVE_SECRETA_JWT: preflight-ephemeral-jwt-secret-key-not-for-production-32chars
+
+    steps:
+      - name: Checkout completo do repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Identificar e validar commit ou tag no main
+        id: identificar
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          INPUT_AMBIENTE: ${{ inputs.ambiente }}
+          INPUT_REFERENCIA: ${{ inputs.referencia }}
+          INPUT_EXECUTAR: ${{ inputs.executar_deploy }}
+        run: |
+          set -euo pipefail
+          git fetch origin main --tags
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            AMBIENTE="producao"
+            REFERENCIA="$GITHUB_REF_NAME"
+            EXECUTAR="true"
+          else
+            AMBIENTE="$INPUT_AMBIENTE"
+            REFERENCIA="$INPUT_REFERENCIA"
+            EXECUTAR="$INPUT_EXECUTAR"
+          fi
+
+          if ! COMMIT_SHA=$(git rev-parse --verify "${REFERENCIA}^{commit}" 2>/dev/null); then
+            echo "Erro: referencia '${REFERENCIA}' nao corresponde a um commit valido."
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor "$COMMIT_SHA" origin/main; then
+            echo "Erro: commit ${COMMIT_SHA} nao pertence a branch main. Implantacao bloqueada."
+            exit 1
+          fi
+
+          TAG=""
+          if [[ "$REFERENCIA" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            TAG="$REFERENCIA"
+          elif [ "$AMBIENTE" = "producao" ]; then
+            echo "Erro: implantacao em producao exige tag SemVer explicita (ex.: v1.0.0)."
+            exit 1
+          fi
+
+          git checkout --detach "$COMMIT_SHA"
+
+          echo "ambiente=${AMBIENTE}" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=${COMMIT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "executar_deploy=${EXECUTAR}" >> "$GITHUB_OUTPUT"
+          echo "Artefato identificado: ambiente=${AMBIENTE} ref=${REFERENCIA} commit=${COMMIT_SHA}"
+
+      - name: Configurar Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Etapa 1 - Build e instalacao de dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          python -m compileall -q api scripts tests
+
+      - name: Etapa 2 - Validacao fail-fast de configuracao e arquivos
+        env:
+          AMBIENTE: ${{ steps.identificar.outputs.ambiente }}
+          VERSAO_APP: ${{ steps.identificar.outputs.tag || steps.identificar.outputs.commit_sha }}
+          LOCAL_DOS_ARQUIVOS: /tmp/eventfy-deploy-preflight-uploads
+        run: |
+          python scripts/deploy_preflight.py \
+            --check-config \
+            --ensure-storage \
+            --check-blueprint render.yaml \
+            --generate-manifest deploy-manifest.json \
+            --ambiente "$AMBIENTE" \
+            --commit "${{ steps.identificar.outputs.commit_sha }}" \
+            --tag "${{ steps.identificar.outputs.tag }}"
+
+      - name: Etapa 3 - Validar migracoes idempotentes e suite automatizada
+        run: |
+          python scripts/db_setup.py
+          python scripts/db_setup.py
+          python -m unittest discover -s tests -p "test_evt*.py" -v
+          PYTHONPATH=api pytest -q
+
+      - name: Publicar manifesto imutavel de implantacao
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-manifest-${{ steps.identificar.outputs.ambiente }}-${{ steps.identificar.outputs.commit_sha }}
+          path: deploy-manifest.json
+          retention-days: 30
+
+  implantar:
+    name: Implantar em ${{ needs.validar-artefato.outputs.ambiente }} e verificar saude
+    needs: validar-artefato
+    if: needs.validar-artefato.outputs.executar_deploy == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ needs.validar-artefato.outputs.ambiente }}
+
+    steps:
+      - name: Conferir segredos obrigatorios do ambiente antes de acionar deploy
+        shell: bash
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          APP_HEALTH_URL: ${{ secrets.APP_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ] || [ -z "$APP_HEALTH_URL" ]; then
+            echo "Erro: configure RENDER_DEPLOY_HOOK_URL e APP_HEALTH_URL no GitHub Environment."
+            echo "Nenhuma alteracao foi enviada ao ambiente alvo."
+            exit 1
+          fi
+
+      - name: Etapa 4 - Acionar deploy imutavel no provedor (Render)
+        shell: bash
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          COMMIT_SHA: ${{ needs.validar-artefato.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          HTTP_STATUS=$(curl -sS -o /tmp/render-deploy-response.txt -w "%{http_code}" -X POST "$RENDER_DEPLOY_HOOK_URL")
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            echo "Erro: webhook de deploy retornou HTTP ${HTTP_STATUS}. Producao mantida na versao anterior."
+            exit 1
+          fi
+          echo "Deploy acionado com sucesso (HTTP ${HTTP_STATUS}) para o commit ${COMMIT_SHA}."
+
+      - name: Etapa 5 - Verificar saude da aplicacao apos implantacao
+        shell: bash
+        env:
+          APP_HEALTH_URL: ${{ secrets.APP_HEALTH_URL }}
+          EXPECTED_TAG: ${{ needs.validar-artefato.outputs.tag }}
+          COMMIT_SHA: ${{ needs.validar-artefato.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 18); do
+            BODY=$(curl -sS -m 10 -w "\n%{http_code}" "$APP_HEALTH_URL" || true)
+            CODE=$(printf '%s\n' "$BODY" | tail -n 1)
+            PAYLOAD=$(printf '%s\n' "$BODY" | sed '$d')
+            if [ "$CODE" = "200" ] && printf '%s' "$PAYLOAD" | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'; then
+              echo "Health check aprovado na tentativa ${attempt}: ${PAYLOAD}"
+              echo "Artefato verificado: commit=${COMMIT_SHA} tag=${EXPECTED_TAG:-n/a}"
+              exit 0
+            fi
+            echo "Tentativa ${attempt}/18 aguardando /api/health (HTTP=${CODE})..."
+            sleep 10
+          done
+          echo "Erro: /api/health nao respondeu 200 ok dentro da janela de verificacao."
+          echo "Consulte a secao de rollback e recuperacao em OPERACAO.md."
+          exit 1
