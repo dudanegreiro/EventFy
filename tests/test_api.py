@@ -821,19 +821,28 @@ def test_cancellation_after_event_start_is_rejected(
     )
     assert created.status_code == 201, created.text
     reservation_id = created.json()["id_reserva"]
-    assert client.post(
-        f"/api/reservas/{reservation_id}/analise",
-        headers=provider_headers,
-    ).status_code == 200
-    assert client.post(
-        f"/api/reservas/{reservation_id}/decisao",
-        headers=provider_headers,
-        json={"decisao": "APROVADA"},
-    ).status_code == 200
-    assert client.post(
-        f"/api/reservas/{reservation_id}/confirmacao",
-        headers=organizer_headers,
-    ).status_code == 200
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/analise",
+            headers=provider_headers,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/decisao",
+            headers=provider_headers,
+            json={"decisao": "APROVADA"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/confirmacao",
+            headers=organizer_headers,
+        ).status_code
+        == 200
+    )
 
     real_datetime = datetime
 
