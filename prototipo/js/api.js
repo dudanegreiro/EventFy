@@ -240,8 +240,7 @@
   function canCancel(role, reservation) {
     const states = CANCELLABLE_STATES[role];
     return Boolean(states)
-      && states.includes(reservation.status)
-      && new Date(reservation.data_inicio) > new Date();
+      && states.includes(reservation.status);
   }
 
   window.EventFyApi = {
