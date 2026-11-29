@@ -16,6 +16,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - EVT-35 (#55) — Procedimento repetível de implantação em `OPERACAO.md`, blueprint declarativo `render.yaml`, workflow `.github/workflows/deploy.yml`, validador pré-implantação `scripts/deploy_preflight.py` e testes automatizados.
 - EVT-10 (#30) — Pipeline de integração contínua (`.github/workflows/ci.yml`) com PostgreSQL 17, runner multiplataforma de migrações (`scripts/db_setup.py`) e especificação do check obrigatório `ci` para proteção da branch `main` em `CONTRIBUTING.md`.
 - EVT-23 (#43) — `TESTES.md` com a estratégia de testes em quatro níveis, 31 casos nas seis áreas críticas (agenda, autenticação, autorização, estados, anexos e auditoria), omissões deliberadas e dúvidas em aberto.
+- #91 — Testes de valor limite da senha no cadastro (12 caracteres, 72 bytes, senhas com acento e último byte considerado no login), em `tests/test_password_limits.py`, com os casos TC-AUT-06 a TC-AUT-10 em `TESTES.md`; `docs/API.md` passa a informar que o mínimo conta caracteres e o máximo conta bytes.
 - EVT-24 (#44) — Roteiro de validação externa com tarefas neutras, registro de observações, rastreabilidade, retorno ao backlog e testes automatizados da estrutura documental.
 - EVT-08 (#28) — Script para restaurar fixtures isoladas e roteiro rastreável da review parcial, com baseline anotada e plano de falha.
 - EVT-01 (#21) — Quatro vistas arquiteturais, decisões de banco, anexos e autenticação e ambiente local com verificação da conexão ao PostgreSQL.

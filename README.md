@@ -236,6 +236,7 @@ Use `Ctrl+C` para encerrar o servidor. Nas próximas execuções, basta iniciar 
 | [`docs/diagrams/`](./docs/diagrams) | Diagramas conceituais, relacionais e comportamentais (.mmd) |
 | [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md) | Conferência cruzada formal entre artefatos |
 | [`docs/README_ENTREGA.md`](./docs/README_ENTREGA.md) | Baseline operacional, reprodução local e limites da entrega |
+| [`DADOS-PESSOAIS.md`](./DADOS-PESSOAIS.md) | Inventário LGPD, política de tratamento e regras para homologação |
 | [`OPERACAO.md`](./OPERACAO.md) | Procedimento repetível de implantação, ordem de execução e plano de falha/rollback (`EVT-35`) |
 | [`INSPECOES.md`](./INSPECOES.md) | Inspeção formal de requisitos da EVT-22 |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Processo de contribuição e diretrizes de revisão |
