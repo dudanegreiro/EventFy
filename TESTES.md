@@ -144,6 +144,8 @@ Os casos abaixo não foram incluídos nesta versão por limite de escopo e prazo
 | DA-01 | Quais reservas ocupam a agenda? | A RN06 restringe o conflito a reservas `CONFIRMADA`. O banco (`reserva_sem_sobreposicao_ativa`) e a RN08 consideram todas as reservas ativas. | TC-AGD-02 e TC-EST-06 usam a regra do banco. | Responsáveis pelo backend e pela arquitetura |
 | DA-02 | A fronteira do intervalo inclui o instante final? | O banco usa intervalo semiaberto `[)`. O diagrama `sequencia-reserva.md` descreve o intervalo como fechado. | TC-AGD-03 usa o comportamento do banco; com intervalo fechado, o resultado seria HTTP 409. | Responsáveis pelo backend e pela arquitetura |
 
+Os testes de integração da API recriam o schema do banco descartável antes de cada caso para impedir que estado, histórico ou bloqueios de agenda de um teste contaminem outro. Configure `TEST_DATABASE_URL` para uma base isolada antes de executar `pytest -q tests/test_api.py`; não use banco com dados importantes.
+
 ## 6. Cobertura de código e justificativa das áreas sem cobertura (EVT-27, #47)
 
 A cobertura de linhas e ramos é gerada automaticamente via `pytest --cov` (configurada em [`pyproject.toml`](./pyproject.toml) e no workflow [`.github/workflows/quality.yml`](./.github/workflows/quality.yml)), mas **não é usada como único critério de aprovação** (`fail_under = 0`). Uma cobertura alta não prova que as regras de negócio ou critérios de aceitação foram verificados; ela atua como indicador diagnóstico para localizar caminhos críticos ainda não exercitados pelos casos `TC-*`.
