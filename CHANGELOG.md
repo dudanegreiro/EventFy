@@ -8,11 +8,10 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ## [Unreleased]
 
-Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenticacao, migracoes V1 a V5, contrato em `docs/API.md` e testes PostgreSQL.
-
 > Rascunho de release; nenhuma tag é criada por esta alteração.
 
 ### Adicionado
+- EVT-07 (#27) — Login, sessão e catálogo de serviços da interface lidos da API, com paginação de resultados do catálogo.
 - EVT-10 (#30) — Pipeline de integração contínua (`.github/workflows/ci.yml`) com PostgreSQL 17, runner multiplataforma de migrações (`scripts/db_setup.py`) e especificação do check obrigatório `ci` para proteção da branch `main` em `CONTRIBUTING.md`.
 - EVT-23 (#43) — `TESTES.md` com a estratégia de testes em quatro níveis, 31 casos nas seis áreas críticas (agenda, autenticação, autorização, estados, anexos e auditoria), omissões deliberadas e dúvidas em aberto.
 - #91 — Testes de valor limite da senha no cadastro (12 caracteres, 72 bytes, senhas com acento e último byte considerado no login), em `tests/test_password_limits.py`, com os casos TC-AUT-06 a TC-AUT-10 em `TESTES.md`; `docs/API.md` passa a informar que o mínimo conta caracteres e o máximo conta bytes.

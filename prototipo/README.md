@@ -1,26 +1,37 @@
-# Protótipo Navegável — EventFy
+# Interface web — EventFy
 
-Abra `index.html` em um navegador moderno. Não é necessário instalar dependências.
+As telas em HTML, CSS e JavaScript consomem a API REST do EventFy (`docs/API.md`). Autenticação, dados de serviços e eventos, regras de reserva e histórico são fornecidos pelo servidor.
+
+## Como executar
+
+Pré-requisitos: PostgreSQL e API configurados conforme [`docs/DATABASE.md`](../docs/DATABASE.md) e [`docs/API.md`](../docs/API.md).
+
+1. Na raiz do repositório, inicie a API na porta 8000:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m uvicorn eventfy_api.main:app --app-dir api --env-file .env
+   ```
+
+2. Em outro terminal, sirva a interface na origem permitida pela API:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m http.server 5500 --bind 127.0.0.1 --directory prototipo
+   ```
+
+3. Abra <http://127.0.0.1:5500/>. Não abra `index.html` diretamente: a origem `file://` não permite as chamadas à API.
+
+As contas de demonstração estão em [`docs/DATABASE.md`](../docs/DATABASE.md). Para recarregar scripts alterados, use `Ctrl+F5`.
 
 ## Fluxo principal
 
-1. Na página inicial, entre no catálogo.
-2. Pesquise ou filtre os serviços por categoria, faixa de preço, localização e período disponível; faixas inválidas e buscas sem resultados exibem mensagens próprias.
-3. Informe evento, início e fim do período e envie a solicitação.
-4. Na confirmação `SOLICITADA`, use **Simular início da análise** para continuar.
-5. Na análise demonstrativa, aprove ou recuse a solicitação. A recusa exige justificativa.
-6. Após a aprovação, confirme a contratação para chegar ao estado `CONFIRMADA`.
+1. Entre como organizador; o catálogo e os detalhes dos serviços são públicos.
+2. Pesquise e filtre o catálogo. A lista tem paginação por **Carregar mais** e as categorias são carregadas de todas as páginas da API.
+3. Escolha um serviço, selecione um evento existente ou crie um novo e envie a solicitação de reserva.
+4. Entre como prestador, abra **Solicitações**, inicie a análise e aprove ou recuse. A recusa exige justificativa de pelo menos 10 caracteres.
+5. Como organizador, confirme uma reserva aprovada em até 48 horas.
 
-## Histórico e cancelamento
+## Limites
 
-- **Ver histórico** está disponível nas telas de solicitação, análise, aprovação, recusa, confirmação e cancelamento. A trilha exibe estado anterior e novo, data/hora, ator e justificativa quando aplicável.
-- O organizador pode cancelar nos estados `SOLICITADA`, `EM_ANALISE`, `APROVADA` e `CONFIRMADA`, antes do início do evento.
-- O prestador pode cancelar somente uma reserva `CONFIRMADA`, também antes do início do evento.
-- O cancelamento exige justificativa e termina em `CANCELADA`. Recusas e cancelamentos encerram o fluxo; `CONFIRMADA` antecede a finalização do evento, que não é simulada neste protótipo.
-- A política implementada segue RF14/RN09; não há decisão de equipe pendente para as permissões e condições aqui demonstradas.
-
-## Limites da demonstração
-
-O protótipo é estático: os dados de exemplo e o histórico são carregados entre telas pela URL. Os filtros do catálogo demonstram os estados vazio e de validação, mas não consultam a API. Não há autenticação, persistência de reservas, agenda real ou auditoria imutável no protótipo. A implementação de produção deve aplicar as regras no servidor; a trilha real deve ser persistida e protegida contra alteração.
-
-Use os links da própria navegação para manter o contexto de serviço e solicitação. Abrir diretamente uma tela de estado sem os parâmetros do fluxo exibe uma mensagem de dados indisponíveis.
+- As regras de autorização e os dados persistentes são responsabilidade da API; os botões mostrados pela interface não substituem as verificações do servidor.
+- O prestador não vê o nome do evento, pois a API só permite que o organizador liste eventos.
+- Não há telas para cadastro de conta, avaliação, anexos ou administração.
