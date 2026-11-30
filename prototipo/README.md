@@ -1,15 +1,29 @@
-# Protótipo Navegável — EventFy
+# Interface web — EventFy
 
-Abra `index.html` em um navegador moderno. Não é necessário instalar dependências.
+As telas em HTML, CSS e JavaScript consomem a API REST do EventFy (`docs/API.md`). Configure PostgreSQL e API conforme [`docs/DATABASE.md`](../docs/DATABASE.md) e [`docs/API.md`](../docs/API.md).
+
+## Como executar
+
+Na raiz do repositório, inicie a API:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn eventfy_api.main:app --app-dir api --env-file .env
+```
+
+Em outro terminal, sirva a interface:
+
+```powershell
+.\.venv\Scripts\python.exe -m http.server 5500 --bind 127.0.0.1 --directory prototipo
+```
+
+Abra <http://127.0.0.1:5500/>. Não abra `index.html` diretamente: chamadas à API não funcionam na origem `file://`. As contas de demonstração estão em [`docs/DATABASE.md`](../docs/DATABASE.md).
 
 ## Fluxo principal
 
-1. Na página inicial, entre no catálogo.
-2. Pesquise ou filtre os serviços e abra os detalhes de uma opção.
-3. Informe evento, início e fim do período e envie a solicitação.
-4. Na confirmação `SOLICITADA`, use **Simular início da análise** para continuar.
-5. Na análise demonstrativa, aprove ou recuse a solicitação. A recusa exige justificativa.
-6. Após a aprovação, confirme a contratação para chegar ao estado `CONFIRMADA`.
+1. Entre como organizador; o catálogo e os detalhes dos serviços são públicos.
+2. Selecione um evento existente ou crie um novo no formulário, escolha o período e envie a solicitação.
+3. Como prestador, consulte as solicitações, inicie a análise e aprove ou recuse. A recusa exige justificativa de pelo menos 10 caracteres.
+4. Como organizador, confirme uma reserva aprovada em até 48 horas.
 
 ## Histórico e cancelamento
 
@@ -21,6 +35,6 @@ Abra `index.html` em um navegador moderno. Não é necessário instalar dependê
 
 ## Limites da demonstração
 
-O protótipo é estático: os dados de exemplo e o histórico são carregados entre telas pela URL. Não há autenticação, backend, persistência de reservas, agenda real ou auditoria imutável. A implementação de produção deve aplicar as regras no servidor; a trilha real deve ser persistida e protegida contra alteração.
+Os dados, regras de autorização e histórico são fornecidos pelo servidor; a interface não substitui as validações da API.
 
 Use os links da própria navegação para manter o contexto de serviço e solicitação. Abrir diretamente uma tela de estado sem os parâmetros do fluxo exibe uma mensagem de dados indisponíveis.
