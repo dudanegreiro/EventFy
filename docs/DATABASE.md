@@ -2,7 +2,7 @@
 
 O banco relacional de desenvolvimento usa PostgreSQL 17. A API REST do fluxo principal usa FastAPI e Psycopg 3; sua configuracao, contrato e testes estao descritos em [`API.md`](./API.md).
 
-O modelo implementa as entidades descritas em [`diagrams/dados.mmd`](./diagrams/dados.mmd) e [`PROJETO.md`](./PROJETO.md). Datas e horas usam `timestamptz`; exclusoes logicas usam `ativo`; chaves estrangeiras impedem a remocao fisica de registros referenciados. Uma restricao de exclusao do PostgreSQL impede intervalos sobrepostos para reservas ativas do mesmo servico. O historico de reservas tem trigger que rejeita `UPDATE` e `DELETE`. Migracoes incrementais adicionam sessao de autenticacao, localizacao aos servicos e referencia direta entre pre-bloqueios de agenda e reservas sem alterar migracoes ja aplicadas.
+O modelo implementa as entidades descritas em [`diagrams/dados.mmd`](./diagrams/dados.mmd) e [`PROJETO.md`](./PROJETO.md). Datas e horas usam `timestamptz`; exclusoes logicas usam `ativo`; chaves estrangeiras impedem a remocao fisica de registros referenciados. Uma restricao de exclusao do PostgreSQL impede intervalos sobrepostos para reservas ativas do mesmo servico. O historico de reservas tem trigger que rejeita `UPDATE` e `DELETE`. Migracoes incrementais adicionam sessao de autenticacao, localizacao aos servicos, referencia direta entre pre-bloqueios de agenda e reservas e permitem eventos com inicio igual ao fim sem alterar migracoes ja aplicadas.
 
 ## Pre-requisitos
 

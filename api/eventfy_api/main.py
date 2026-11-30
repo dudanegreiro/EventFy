@@ -22,6 +22,7 @@ from eventfy_api.schemas import (
     DecisionResponse,
     EventCreate,
     EventResponse,
+    EventUpdate,
     ExpirationResponse,
     LoginRequest,
     PublicService,
@@ -237,6 +238,48 @@ def _service_has_active_reservations(
         """,
         (service_id,),
     ).fetchone()["possui_reservas_ativas"]
+
+
+def _event_has_active_reservations(
+    connection: psycopg.Connection,
+    event_id: int,
+) -> bool:
+    return connection.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1
+            FROM public.reserva
+            WHERE id_evento = %s
+              AND ativo
+              AND status IN ('SOLICITADA', 'EM_ANALISE', 'APROVADA', 'CONFIRMADA')
+        ) AS possui_reservas_ativas
+        """,
+        (event_id,),
+    ).fetchone()["possui_reservas_ativas"]
+
+
+def _owned_event(
+    connection: psycopg.Connection,
+    event_id: int,
+    user: dict[str, Any],
+) -> dict[str, Any]:
+    event = connection.execute(
+        """
+        SELECT id_evento, id_organizador, nome, descricao,
+               data_inicio, data_fim, local, ativo
+        FROM public.evento
+        WHERE id_evento = %s
+        FOR UPDATE
+        """,
+        (event_id,),
+    ).fetchone()
+    if event is None:
+        raise ApiError(404, "EVENT_NOT_FOUND", "Evento nao encontrado.")
+    if event["id_organizador"] != user["id_usuario"]:
+        raise ApiError(403, "FORBIDDEN", "Voce nao e titular deste evento.")
+    if not event["ativo"]:
+        raise ApiError(409, "EVENT_INACTIVE", "O evento ja esta desativado.")
+    return event
 
 
 def _owned_service(
@@ -826,6 +869,76 @@ def list_events(
     ).fetchall()
 
 
+@app.patch("/api/eventos/{event_id}", response_model=EventResponse)
+def update_event(
+    event_id: int,
+    request: EventUpdate,
+    user: dict[str, Any] = Depends(require_role("ORGANIZADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    event = _owned_event(connection, event_id, user)
+    changes = request.model_dump(exclude_unset=True)
+
+    start = changes.get("data_inicio", event["data_inicio"])
+    end = changes.get("data_fim", event["data_fim"])
+    if end < start:
+        raise ApiError(
+            422,
+            "INVALID_EVENT_PERIOD",
+            "O fim do evento deve ser igual ou posterior ao inicio.",
+        )
+
+    protected_fields = {"data_inicio", "data_fim", "local"}
+    changed_protected_fields = {
+        field
+        for field in protected_fields.intersection(changes)
+        if changes[field] != event[field]
+    }
+    if changed_protected_fields and _event_has_active_reservations(
+        connection, event_id
+    ):
+        raise ApiError(
+            409,
+            "EVENT_HAS_ACTIVE_RESERVATIONS",
+            "Periodo e local nao podem ser alterados enquanto houver reservas ativas.",
+        )
+
+    assignments = ", ".join(f"{field} = %s" for field in changes)
+    return connection.execute(
+        f"""
+        UPDATE public.evento
+        SET {assignments}, atualizado_em = now()
+        WHERE id_evento = %s
+        RETURNING id_evento, id_organizador, nome, descricao,
+                  data_inicio, data_fim, local, criado_em
+        """,
+        (*changes.values(), event_id),
+    ).fetchone()
+
+
+@app.delete("/api/eventos/{event_id}", status_code=204)
+def deactivate_event(
+    event_id: int,
+    user: dict[str, Any] = Depends(require_role("ORGANIZADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> None:
+    _owned_event(connection, event_id, user)
+    if _event_has_active_reservations(connection, event_id):
+        raise ApiError(
+            409,
+            "EVENT_HAS_ACTIVE_RESERVATIONS",
+            "O evento nao pode ser desativado enquanto houver reservas ativas.",
+        )
+    connection.execute(
+        """
+        UPDATE public.evento
+        SET ativo = false, atualizado_em = now()
+        WHERE id_evento = %s
+        """,
+        (event_id,),
+    )
+
+
 def _reservation_for_user(
     connection: psycopg.Connection,
     reservation_id: int,
@@ -1031,6 +1144,7 @@ def create_reservation(
         SELECT id_evento, data_inicio, data_fim
         FROM public.evento
         WHERE id_evento = %s AND id_organizador = %s AND ativo
+        FOR UPDATE
         """,
         (request.id_evento, user["id_usuario"]),
     ).fetchone()

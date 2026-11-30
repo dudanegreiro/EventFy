@@ -90,6 +90,8 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 | `DELETE` | `/api/servicos/{id}/arquivos/{file_id}` | Prestador titular | Desativa logicamente anexo proprio |
 | `POST` | `/api/eventos` | Organizador | Cria evento proprio |
 | `GET` | `/api/eventos` | Organizador | Lista eventos proprios |
+| `PATCH` | `/api/eventos/{id}` | Organizador titular | Atualiza nome e descricao; periodo e local nao mudam enquanto houver reserva ativa |
+| `DELETE` | `/api/eventos/{id}` | Organizador titular | Desativa logicamente o evento se nao houver reserva ativa |
 | `POST` | `/api/reservas` | Organizador | Solicita reserva em periodo disponivel e registra auditoria |
 | `GET` | `/api/reservas` | Organizador ou prestador | Lista as reservas do ator autenticado |
 | `GET` | `/api/reservas/{id}` | Participante | Consulta reserva propria |
@@ -100,7 +102,7 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 | `POST` | `/api/jobs/reservas/expiracoes` | Administrador | Expira reservas sem resposta ha 48 horas; destinado a uma rotina agendada |
 | `GET` | `/api/reservas/{id}/historico` | Participante | Consulta transicoes em ordem cronologica |
 
-O servidor valida papel, titularidade, periodo do evento, disponibilidade, estado atual, justificativa, prazo e conflitos. A expiracao tambem e verificada ao consultar ou tentar alterar uma reserva. As mutacoes e os respectivos registros de historico usam a mesma transacao PostgreSQL; o pre-bloqueio de agenda referencia diretamente a reserva e e liberado ao cancelar ou expirar. A restricao de exclusao de `reserva` e os bloqueios de linha protegem contra conflitos e requisicoes concorrentes.
+O servidor valida papel, titularidade, periodo do evento, disponibilidade, estado atual, justificativa, prazo e conflitos. O periodo do evento aceita inicio igual ao fim; os periodos de reserva e disponibilidade exigem fim posterior ao inicio. Eventos com reservas ativas (`SOLICITADA`, `EM_ANALISE`, `APROVADA` ou `CONFIRMADA`) permitem edicao de nome e descricao, mas bloqueiam mudancas de periodo/local e desativacao. A expiracao tambem e verificada ao consultar ou tentar alterar uma reserva. As mutacoes e os respectivos registros de historico usam a mesma transacao PostgreSQL; o pre-bloqueio de agenda referencia diretamente a reserva e e liberado ao cancelar ou expirar. A restricao de exclusao de `reserva` e os bloqueios de linha protegem contra conflitos e requisicoes concorrentes.
 
 Filtros de data devem ser enviados juntos e incluir fuso horario. Quando usados, o servico precisa ter um intervalo `DISPONIVEL` que cubra todo o periodo, sem bloqueio manual ou reserva ativa conflitante. A ordenacao por identificador e a paginacao limitada a 100 resultados permitem percorrer catalogos maiores.
 
@@ -115,6 +117,6 @@ $env:TEST_DATABASE_URL = 'postgresql://postgres:SENHA_LOCAL@localhost:5432/event
 pytest
 ```
 
-Os testes de integracao cobrem cadastro e hash de senha, login/logout e revogacao de token, usuarios inativos, matriz de papeis e titularidade, filtros de catalogo, 200 servicos dentro do limite de 3 segundos, protecao de servico com reserva ativa, disponibilidade, validacao e ciclo de vida de anexos, fluxo de solicitacao ate confirmacao, cancelamento e liberacao de agenda, expiracao em cada etapa, historico, recusa sem motivo suficiente, controle de acesso, conflito de agenda e confirmacoes concorrentes.
+Os testes de integracao cobrem cadastro e hash de senha, login/logout e revogacao de token, usuarios inativos, matriz de papeis e titularidade, filtros de catalogo, 200 servicos dentro do limite de 3 segundos, protecao de servico com reserva ativa, gerenciamento de eventos, limites de periodo e protecao de eventos com reservas ativas, disponibilidade, validacao e ciclo de vida de anexos, fluxo de solicitacao ate confirmacao, cancelamento e liberacao de agenda, expiracao em cada etapa, historico, recusa sem motivo suficiente, controle de acesso, conflito de agenda e confirmacoes concorrentes.
 
 Ao iniciar e ao terminar uma execucao, a fixture de testes recria completamente o schema do banco apontado por `TEST_DATABASE_URL` a partir das migracoes. Use exclusivamente um banco descartavel de testes: executar `pytest` duas vezes seguidas deve produzir o mesmo conjunto de dados sem conflitos residuais.

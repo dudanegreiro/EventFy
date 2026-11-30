@@ -1226,3 +1226,115 @@ def test_reservation_queue_and_detail_align_expiration_before_job(
         requested_id: 1,
         approved_id: 1,
     }
+
+
+def test_event_management_enforces_active_reservation_rules(
+    client: TestClient,
+    service_availability: None,
+) -> None:
+    organizer_token = access_token(client, ORGANIZER_EMAIL)
+    provider_token = access_token(client, PROVIDER_EMAIL)
+    organizer_headers = {"Authorization": f"******"}
+    provider_headers = {"Authorization": f"******"}
+
+    equal_period = client.post(
+        "/api/eventos",
+        headers=organizer_headers,
+        json={
+            "nome": "Evento de duracao zero",
+            "descricao": "Descricao inicial.",
+            "data_inicio": "2032-01-10T17:00:00Z",
+            "data_fim": "2032-01-10T17:00:00Z",
+            "local": "Palmas - TO",
+        },
+    )
+    assert equal_period.status_code == 201, equal_period.text
+    assert equal_period.json()["data_inicio"] == equal_period.json()["data_fim"]
+
+    event = create_event(client, organizer_token, "Evento com reserva ativa", day=26)
+    invalid_period = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={
+            "data_inicio": "2030-06-26T23:00:00Z",
+            "data_fim": "2030-06-26T17:00:00Z",
+        },
+    )
+    assert invalid_period.status_code == 422
+
+    reservation = client.post(
+        "/api/reservas",
+        headers=organizer_headers,
+        json={
+            "id_evento": event["id_evento"],
+            "id_servico": 1001,
+            "data_inicio": "2030-06-26T18:00:00Z",
+            "data_fim": "2030-06-26T21:00:00Z",
+        },
+    )
+    assert reservation.status_code == 201, reservation.text
+    reservation_id = reservation.json()["id_reserva"]
+
+    descriptive_edit = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={"nome": "Nome atualizado", "descricao": "Descricao atualizada."},
+    )
+    assert descriptive_edit.status_code == 200, descriptive_edit.text
+    assert descriptive_edit.json()["nome"] == "Nome atualizado"
+    assert descriptive_edit.json()["descricao"] == "Descricao atualizada."
+
+    location_edit = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={"local": "Outro local"},
+    )
+    assert location_edit.status_code == 409
+    assert location_edit.json()["error"]["code"] == "EVENT_HAS_ACTIVE_RESERVATIONS"
+
+    period_edit = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={"data_inicio": "2030-06-26T16:00:00Z"},
+    )
+    assert period_edit.status_code == 409
+    assert period_edit.json()["error"]["code"] == "EVENT_HAS_ACTIVE_RESERVATIONS"
+
+    deletion = client.delete(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+    )
+    assert deletion.status_code == 409
+    assert deletion.json()["error"]["code"] == "EVENT_HAS_ACTIVE_RESERVATIONS"
+
+    assert client.post(
+        f"/api/reservas/{reservation_id}/analise",
+        headers=provider_headers,
+    ).status_code == 200
+    refusal = client.post(
+        f"/api/reservas/{reservation_id}/decisao",
+        headers=provider_headers,
+        json={"decisao": "RECUSADA", "motivo": "Agenda indisponivel."},
+    )
+    assert refusal.status_code == 200, refusal.text
+
+    event_edit = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={
+            "data_inicio": "2030-06-26T16:00:00Z",
+            "local": "Novo local",
+        },
+    )
+    assert event_edit.status_code == 200, event_edit.text
+    assert event_edit.json()["local"] == "Novo local"
+
+    deletion = client.delete(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+    )
+    assert deletion.status_code == 204
+    listed_events = client.get("/api/eventos", headers=organizer_headers)
+    assert listed_events.status_code == 200
+    listed_event_ids = {item["id_evento"] for item in listed_events.json()}
+    assert event["id_evento"] not in listed_event_ids

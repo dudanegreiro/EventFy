@@ -25,10 +25,11 @@ As contas de demonstração estão em [`docs/DATABASE.md`](../docs/DATABASE.md).
 ## Fluxo principal
 
 1. Entre como organizador; o catálogo e os detalhes dos serviços são públicos.
-2. Pesquise e filtre o catálogo. A lista tem paginação por **Carregar mais** e as categorias são carregadas de todas as páginas da API.
-3. Selecione um evento existente ou crie um novo, escolha o período e envie a solicitação.
-4. Como prestador, consulte as solicitações, inicie a análise e aprove ou recuse. A recusa exige justificativa de pelo menos 10 caracteres.
-5. Como organizador, confirme uma reserva aprovada em até 48 horas.
+2. Em **Meus eventos**, cadastre eventos e gerencie nome, descrição, período e local. Reservas ativas permitem alterações descritivas, mas bloqueiam mudanças de período/local e a exclusão.
+3. Pesquise e filtre o catálogo. A lista tem paginação por **Carregar mais** e as categorias são carregadas de todas as páginas da API.
+4. Selecione um evento existente ou crie um novo, escolha o período e envie a solicitação.
+5. Como prestador, consulte as solicitações, inicie a análise e aprove ou recuse. A recusa exige justificativa de pelo menos 10 caracteres.
+6. Como organizador, confirme uma reserva aprovada em até 48 horas.
 
 ## Limites
 
