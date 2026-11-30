@@ -26,8 +26,8 @@ As contas de demonstração estão em [`docs/DATABASE.md`](../docs/DATABASE.md).
 
 1. Entre como organizador; o catálogo e os detalhes dos serviços são públicos.
 2. Pesquise e filtre o catálogo. A lista tem paginação por **Carregar mais** e as categorias são carregadas de todas as páginas da API.
-3. Escolha um serviço, selecione um evento existente ou crie um novo e envie a solicitação de reserva.
-4. Entre como prestador, abra **Solicitações**, inicie a análise e aprove ou recuse. A recusa exige justificativa de pelo menos 10 caracteres.
+3. Selecione um evento existente ou crie um novo, escolha o período e envie a solicitação.
+4. Como prestador, consulte as solicitações, inicie a análise e aprove ou recuse. A recusa exige justificativa de pelo menos 10 caracteres.
 5. Como organizador, confirme uma reserva aprovada em até 48 horas.
 
 ## Limites
