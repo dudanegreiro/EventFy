@@ -16,6 +16,7 @@
     ['equipe', '👥'], ['aliment', '🍽️'], ['buffet', '🍽️']
   ];
   const SEARCH_DELAY_MS = 300;
+  const PAGE_SIZE = 100;
 
   function byId(id) {
     return document.getElementById(id);
@@ -109,7 +110,7 @@
       preco_minimo: minPrice,
       preco_maximo: maxPrice,
       localizacao: text('location'),
-      limit: 100
+      limit: PAGE_SIZE
     };
     if (start && end) {
       // O servidor exige data e hora com fuso; o dia inteiro, no horário local.
@@ -129,7 +130,10 @@
     const catalogError = byId('catalog-error');
     const status = byId('catalog-status');
     const category = byId('category');
+    const loadMore = byId('load-more');
     let latestRequest = 0;
+    let currentOffset = 0;
+    let categoryLoadError = '';
 
     function showMessage(element, message) {
       element.textContent = message;
@@ -138,56 +142,92 @@
 
     async function loadCategories() {
       try {
-        const services = await api.apiFetch('/api/servicos', { auth: false, query: { limit: 100 } });
-        const names = [...new Set(services.map(service => service.categoria))]
-          .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-        names.forEach(name => {
+        const names = new Set();
+        for (let offset = 0; ; offset += PAGE_SIZE) {
+          const services = await api.apiFetch('/api/servicos', {
+            auth: false,
+            query: { limit: PAGE_SIZE, offset }
+          });
+          services.forEach(service => names.add(service.categoria));
+          if (services.length < PAGE_SIZE) {
+            break;
+          }
+        }
+        const sortedNames = [...names].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        sortedNames.forEach(name => {
           const option = document.createElement('option');
           option.value = name;
           option.textContent = name;
           category.appendChild(option);
         });
       } catch (error) {
-        // As categorias são um atalho; a listagem principal mostra o erro.
+        categoryLoadError = `Não foi possível carregar todas as categorias: ${error.message}`;
       }
     }
 
-    async function loadServices() {
+    async function loadServices(append = false) {
       const request = ++latestRequest;
       const filters = readFilters();
       filterError.hidden = true;
       catalogError.hidden = true;
       emptyState.hidden = true;
+      if (!append) {
+        loadMore.hidden = true;
+      }
+      loadMore.disabled = true;
 
       if (filters.error) {
         cards.replaceChildren();
         status.hidden = true;
+        loadMore.disabled = false;
         showMessage(filterError, filters.error);
         return;
       }
 
-      status.textContent = 'Carregando serviços...';
+      status.textContent = append ? 'Carregando mais serviços...' : 'Carregando serviços...';
       status.hidden = false;
       try {
-        const services = await api.apiFetch('/api/servicos', { auth: false, query: filters.query });
+        const offset = append ? currentOffset + PAGE_SIZE : 0;
+        const services = await api.apiFetch('/api/servicos', {
+          auth: false,
+          query: { ...filters.query, offset }
+        });
         if (request !== latestRequest) {
           return; // chegou uma resposta mais nova; esta já não vale
         }
-        cards.replaceChildren(...services.map(buildCard));
+        if (append) {
+          cards.append(...services.map(buildCard));
+        } else {
+          cards.replaceChildren(...services.map(buildCard));
+        }
+        currentOffset = offset;
         status.hidden = true;
-        emptyState.hidden = services.length > 0;
+        emptyState.hidden = cards.children.length > 0;
+        loadMore.hidden = services.length < PAGE_SIZE;
+        if (categoryLoadError) {
+          showMessage(catalogError, categoryLoadError);
+        }
       } catch (error) {
         if (request !== latestRequest) {
           return;
         }
-        cards.replaceChildren();
+        if (!append) {
+          cards.replaceChildren();
+        }
         status.hidden = true;
         showMessage(catalogError, error.message);
+        loadMore.hidden = !append;
+      } finally {
+        if (request === latestRequest) {
+          loadMore.disabled = false;
+        }
       }
     }
 
     let timer = null;
     function scheduleSearch() {
+      latestRequest += 1;
+      loadMore.hidden = true;
       window.clearTimeout(timer);
       timer = window.setTimeout(loadServices, SEARCH_DELAY_MS);
     }
@@ -198,9 +238,9 @@
     ['category', 'date-start', 'date-end'].forEach(id => {
       byId(id).addEventListener('change', loadServices);
     });
+    loadMore.addEventListener('click', () => loadServices(true));
 
-    loadCategories();
-    loadServices();
+    loadCategories().then(loadServices);
   }
 
   /* ---------- Detalhe do serviço ---------- */
