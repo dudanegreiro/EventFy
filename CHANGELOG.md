@@ -24,6 +24,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - Documentação de configuração e acesso ao banco pelo pgAdmin em `docs/DATABASE.md`.
 - API REST do fluxo principal com FastAPI, Psycopg 3, autenticação Bearer, catálogo, eventos, reservas e histórico auditável.
 - Cadastro de organizadores e prestadores, hash bcrypt de senhas e sessões JWT revogáveis com autorização por papel e titularidade.
+- EVT-47 (#67) — Retrospectiva do processo em `ITERACOES.md`: registro das Iterações 2, 3 e 4 (parcial), tabela de evidências por iteração, comparação com o `PROCESSO.md`, aderência e eficácia, velocidade e imprevistos, e quatro decisões propostas com dono e forma de conferir.
 - Catálogo de serviços com filtros, gerenciamento do prestador, disponibilidade e anexos validados.
 - Cancelamento justificado, expiração de reservas em 48 horas, liberação vinculada de agenda e proteção transacional contra confirmações concorrentes.
 - Contrato da API e testes de integração PostgreSQL em `docs/API.md` e `tests/`.
