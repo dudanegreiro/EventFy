@@ -1069,7 +1069,7 @@ def test_rejection_requires_a_meaningful_reason_and_accepts_a_valid_reason(
 
     accepted = client.post(
         f"/api/reservas/{reservation_id}/decisao",
-        headers={"Authorization": f"******"},
+        headers={"Authorization": f"Bearer {provider_token}"},
         json={
             "decisao": "RECUSADA",
             "motivo": "A data solicitada nao esta disponivel.",
