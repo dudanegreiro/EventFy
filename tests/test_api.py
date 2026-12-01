@@ -20,6 +20,14 @@ from conftest import (
 from eventfy_api.config import Settings
 
 
+@pytest.fixture(autouse=True)
+def isolate_integration_case(test_settings: Settings) -> None:
+    """Rebuild the disposable database before each API contract case."""
+    from conftest import reset_test_database
+
+    reset_test_database(test_settings.url_do_banco)
+
+
 def test_health_and_public_catalog(client: TestClient) -> None:
     assert client.get("/api/health").json() == {"status": "ok"}
 
@@ -431,6 +439,7 @@ def test_inactive_user_cannot_login_or_use_an_existing_token(
 def test_authorization_enforces_roles_and_ignores_role_claim(
     client: TestClient,
     test_settings: Settings,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     organizer_token = access_token(client, ORGANIZER_EMAIL)
     provider_token = access_token(client, PROVIDER_EMAIL)
@@ -443,11 +452,13 @@ def test_authorization_enforces_roles_and_ignores_role_claim(
     }
 
     assert client.post("/api/eventos", json=event_payload).status_code == 401
-    assert client.post(
+    denied_response = client.post(
         "/api/eventos",
         headers={"Authorization": f"Bearer {provider_token}"},
         json=event_payload,
-    ).status_code == 403
+    )
+    assert denied_response.status_code == 403
+    assert provider_token not in denied_response.text
     assert client.post(
         "/api/eventos",
         headers={"Authorization": f"Bearer {admin_token}"},
@@ -510,6 +521,7 @@ def test_authorization_enforces_roles_and_ignores_role_claim(
         headers={"Authorization": f"Bearer {forged_role_token}"},
         json=event_payload,
     ).status_code == 403
+    assert provider_token not in caplog.text
 
 
 def test_organizer_provider_flow_records_immutable_history(
@@ -1020,7 +1032,7 @@ def test_overlapping_active_reservation_returns_conflict(
     assert second.json()["error"]["code"] == "SCHEDULE_CONFLICT"
 
 
-def test_rejection_requires_a_meaningful_reason(
+def test_rejection_requires_a_meaningful_reason_and_accepts_a_valid_reason(
     client: TestClient,
     service_availability: None,
 ) -> None:
@@ -1054,6 +1066,17 @@ def test_rejection_requires_a_meaningful_reason(
     )
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    accepted = client.post(
+        f"/api/reservas/{reservation_id}/decisao",
+        headers={"Authorization": f"Bearer {provider_token}"},
+        json={
+            "decisao": "RECUSADA",
+            "motivo": "A data solicitada nao esta disponivel.",
+        },
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["status"] == "RECUSADA"
 
 
 def test_admin_cannot_read_other_users_reservation(client: TestClient) -> None:
