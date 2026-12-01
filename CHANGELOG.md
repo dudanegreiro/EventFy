@@ -22,6 +22,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - EVT-01 (#21) — Quatro vistas arquiteturais, decisões de banco, anexos e autenticação e ambiente local com verificação da conexão ao PostgreSQL.
 - Esquema PostgreSQL 17, migrações versionadas, dados fictícios e script PowerShell para preparar o banco local.
 - Documentação de configuração e acesso ao banco pelo pgAdmin em `docs/DATABASE.md`.
+- EVT-43 (#63) — Medição do pagamento das dívidas técnicas em `ITERACOES.md`: linha do tempo da #91 (cerca de 29 min de esforço medido, nenhum retrabalho e lead time de 4 d 18 h 45 min), situação de #89 a #93 e limitações da estimativa em pontos.
 - API REST do fluxo principal com FastAPI, Psycopg 3, autenticação Bearer, catálogo, eventos, reservas e histórico auditável.
 - Cadastro de organizadores e prestadores, hash bcrypt de senhas e sessões JWT revogáveis com autorização por papel e titularidade.
 - Catálogo de serviços com filtros, gerenciamento do prestador, disponibilidade e anexos validados.
