@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EventFy — Avaliação</title><link rel="stylesheet" href="css/style.css">
+  <style>
+    /* Escala de nota desta tela: cinco botões de 1 a 5, sem afetar os outros formulários. */
+    .rating-scale{border:0;margin:0 0 8px;padding:0}
+    .rating-scale legend{font-weight:800;margin-bottom:12px;padding:0}
+    .rating-options{display:grid;grid-template-columns:repeat(5,minmax(0,52px));gap:8px}
+    .rating-options label{display:block;margin:0;font-weight:800}
+    .rating-options input{position:absolute;opacity:0;width:1px;height:1px}
+    .rating-options span{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border:1px solid #dfe3ea;border-radius:12px;background:#fff;color:var(--text);font-size:18px;cursor:pointer}
+    .rating-options input:checked + span{background:var(--primary);border-color:var(--primary);color:#fff}
+    .rating-options input:focus-visible + span{outline:3px solid var(--primary);outline-offset:2px}
+    .rating-hint{display:flex;justify-content:space-between;max-width:292px;margin:8px 0 0}
+  </style>
+</head>
+<body>
+<header><div class="brand">Event<span>Fy</span></div><a href="catalogo.html">Catálogo</a></header>
+<main class="container narrow">
+  <p class="muted" id="rating-loading" role="status">Carregando a reserva...</p>
+  <section class="request-summary" id="rating-view" hidden>
+    <p class="eyebrow">AVALIAÇÃO DO SERVIÇO</p>
+    <h1>Como foi o serviço?</h1>
+    <p><span class="status-pill" id="summary-status"></span></p>
+    <dl class="request-details">
+      <div><dt>Serviço</dt><dd id="summary-service"></dd></div>
+      <div><dt>Evento</dt><dd id="summary-event"></dd></div>
+      <div><dt>Início</dt><dd id="summary-start"></dd></div>
+      <div><dt>Fim</dt><dd id="summary-end"></dd></div>
+    </dl>
+    <p id="rating-info" role="status"></p>
+    <form id="rating-form" hidden>
+      <fieldset class="rating-scale">
+        <legend>Escolha uma nota de 1 a 5</legend>
+        <div class="rating-options">
+          <label><input type="radio" name="nota" value="1" required><span>1</span></label>
+          <label><input type="radio" name="nota" value="2"><span>2</span></label>
+          <label><input type="radio" name="nota" value="3"><span>3</span></label>
+          <label><input type="radio" name="nota" value="4"><span>4</span></label>
+          <label><input type="radio" name="nota" value="5"><span>5</span></label>
+        </div>
+        <p class="muted rating-hint"><span>1 = ruim</span><span>5 = excelente</span></p>
+      </fieldset>
+      <p class="muted">A nota só pode ser enviada uma vez e não pode ser alterada depois.</p>
+      <button class="button" type="submit" id="rating-submit">Enviar avaliação</button>
+    </form>
+    <p class="form-error" id="rating-error" role="alert" hidden></p>
+    <nav class="flow-actions">
+      <a class="text-link" id="history-link" href="historico.html">Ver histórico</a>
+      <a class="text-link" href="reservas.html">Voltar às reservas</a>
+    </nav>
+  </section>
+  <section id="rating-problem" role="alert" hidden>
+    <h1>Não foi possível exibir esta reserva</h1>
+    <p id="rating-problem-message"></p>
+    <a class="button" href="reservas.html">Voltar às reservas</a>
+  </section>
+</main>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/avaliacao.js"></script>
+</body>
+</html>

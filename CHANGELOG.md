@@ -21,6 +21,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - EVT-08 (#28) — Script para restaurar fixtures isoladas e roteiro rastreável da review parcial, com baseline anotada e plano de falha.
 - EVT-01 (#21) — Quatro vistas arquiteturais, decisões de banco, anexos e autenticação e ambiente local com verificação da conexão ao PostgreSQL.
 - Esquema PostgreSQL 17, migrações versionadas, dados fictícios e script PowerShell para preparar o banco local.
+- EVT-18 (#38) — Avaliação única da reserva finalizada pelo organizador titular, com nota inteira de 1 a 5 e sem comentário (`/api/reservas/{id}/avaliacao`), e tela `avaliar.html`.
 - Documentação de configuração e acesso ao banco pelo pgAdmin em `docs/DATABASE.md`.
 - API REST do fluxo principal com FastAPI, Psycopg 3, autenticação Bearer, catálogo, eventos, reservas e histórico auditável.
 - Cadastro de organizadores e prestadores, hash bcrypt de senhas e sessões JWT revogáveis com autorização por papel e titularidade.

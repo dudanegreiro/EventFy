@@ -274,3 +274,17 @@ class ReservationHistoryEntry(BaseModel):
     motivo: str | None
     autor_nome: str
     autor_perfil: str | None
+
+class RatingCreate(BaseModel):
+    """Nota da avaliacao: inteiro de 1 a 5, sem comentario (RF17, RN12, DP05)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    nota: int = Field(ge=1, le=5, strict=True)
+
+
+class RatingResponse(BaseModel):
+    id_avaliacao: int
+    id_reserva: int
+    nota: int
+    criado_em: datetime

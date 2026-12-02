@@ -99,6 +99,8 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 | `POST` | `/api/reservas/{id}/cancelamento` | Organizador titular ou prestador titular | Cancela com justificativa de pelo menos 10 caracteres antes do inicio do evento; prestador somente cancela reservas confirmadas |
 | `POST` | `/api/jobs/reservas/expiracoes` | Administrador | Expira reservas sem resposta ha 48 horas; destinado a uma rotina agendada |
 | `GET` | `/api/reservas/{id}/historico` | Participante | Consulta transicoes em ordem cronologica |
+| `POST` | `/api/reservas/{id}/avaliacao` | Organizador titular | Registra nota inteira de 1 a 5 (`{"nota": 4}`), sem comentario, uma unica vez, somente em reserva `FINALIZADA`; `409 RESERVATION_NOT_FINALIZED`, `409 RESERVATION_ALREADY_RATED`, `422` para nota invalida ou campo extra |
+| `GET` | `/api/reservas/{id}/avaliacao` | Participante | Consulta a nota registrada; `404 RATING_NOT_FOUND` enquanto nao ha avaliacao |
 
 O servidor valida papel, titularidade, periodo do evento, disponibilidade, estado atual, justificativa, prazo e conflitos. A expiracao tambem e verificada ao consultar ou tentar alterar uma reserva. As mutacoes e os respectivos registros de historico usam a mesma transacao PostgreSQL; o pre-bloqueio de agenda referencia diretamente a reserva e e liberado ao cancelar ou expirar. A restricao de exclusao de `reserva` e os bloqueios de linha protegem contra conflitos e requisicoes concorrentes.
 

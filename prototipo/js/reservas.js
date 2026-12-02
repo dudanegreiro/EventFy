@@ -21,7 +21,8 @@
     APROVADA: 'aprovada.html',
     CONFIRMADA: 'confirmada.html',
     RECUSADA: 'recusada.html',
-    CANCELADA: 'cancelada.html'
+    CANCELADA: 'cancelada.html',
+    FINALIZADA: 'avaliar.html'
   };
 
   function byId(id) {
@@ -122,7 +123,13 @@
       const open = document.createElement('a');
       open.className = 'button small secondary';
       open.href = `${STATUS_PAGES[reservation.status] || 'historico.html'}?reserva=${encodeURIComponent(reservation.id_reserva)}`;
-      open.textContent = role === 'PRESTADOR' && reservation.status === 'EM_ANALISE' ? 'Analisar' : 'Abrir';
+      if (role === 'PRESTADOR' && reservation.status === 'EM_ANALISE') {
+        open.textContent = 'Analisar';
+      } else if (role === 'ORGANIZADOR' && reservation.status === 'FINALIZADA') {
+        open.textContent = 'Avaliar';
+      } else {
+        open.textContent = 'Abrir';
+      }
       actions.appendChild(open);
     }
 
