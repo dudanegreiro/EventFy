@@ -19,6 +19,7 @@ from conftest import (
     create_event,
 )
 from eventfy_api.config import Settings
+from eventfy_api.scheduled_jobs import JOB_LOCK_ID, run_once
 
 
 @pytest.fixture(autouse=True)
@@ -961,6 +962,103 @@ def test_cancellation_after_event_start_is_rejected(
 
     assert cancelled.status_code == 409
     assert cancelled.json()["error"]["code"] == "CANCELLATION_WINDOW_CLOSED"
+
+
+def test_scheduled_job_returns_empty_when_advisory_lock_is_busy(
+    test_settings: Settings,
+) -> None:
+    with psycopg.connect(
+        test_settings.url_do_banco,
+        row_factory=dict_row,
+    ) as holder:
+        acquired = holder.execute(
+            "SELECT pg_try_advisory_xact_lock(%s) AS acquired",
+            (JOB_LOCK_ID,),
+        ).fetchone()["acquired"]
+        assert acquired
+        assert run_once(test_settings) == {
+            "reservas_expiradas": [],
+            "reservas_finalizadas": [],
+        }
+        holder.rollback()
+
+
+def test_scheduled_job_finalizes_confirmed_reservation_once(
+    client: TestClient,
+    service_availability: None,
+    test_settings: Settings,
+) -> None:
+    organizer_token = access_token(client, ORGANIZER_EMAIL)
+    provider_token = access_token(client, PROVIDER_EMAIL)
+    organizer_headers = {"Authorization": f"Bearer {organizer_token}"}
+    provider_headers = {"Authorization": f"Bearer {provider_token}"}
+
+    event = create_event(client, organizer_token, "Job finalizacao")
+    created = client.post(
+        "/api/reservas",
+        headers=organizer_headers,
+        json={
+            "id_evento": event["id_evento"],
+            "id_servico": 1001,
+            "data_inicio": "2030-06-10T18:00:00Z",
+            "data_fim": "2030-06-10T21:00:00Z",
+        },
+    )
+    assert created.status_code == 201, created.text
+    reservation_id = created.json()["id_reserva"]
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/analise",
+            headers=provider_headers,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/decisao",
+            headers=provider_headers,
+            json={"decisao": "APROVADA"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/confirmacao",
+            headers=organizer_headers,
+        ).status_code
+        == 200
+    )
+
+    with psycopg.connect(test_settings.url_do_banco) as connection:
+        connection.execute(
+            """
+            UPDATE public.reserva
+            SET data_inicio = now() - interval '2 hours',
+                data_fim = now() - interval '1 hour',
+                atualizado_em = now()
+            WHERE id_reserva = %s
+            """,
+            (reservation_id,),
+        )
+
+    first = run_once(test_settings)
+    assert reservation_id in first["reservas_finalizadas"]
+    assert run_once(test_settings)["reservas_finalizadas"] == []
+
+    reservation = client.get(
+        f"/api/reservas/{reservation_id}",
+        headers=organizer_headers,
+    )
+    assert reservation.status_code == 200
+    assert reservation.json()["status"] == "FINALIZADA"
+
+    history = client.get(
+        f"/api/reservas/{reservation_id}/historico",
+        headers=organizer_headers,
+    )
+    assert history.status_code == 200
+    assert history.json()[-1]["status_novo"] == "FINALIZADA"
+    assert history.json()[-1]["id_usuario"] is None
 
 
 def test_expiration_job_expires_each_unanswered_stage(
