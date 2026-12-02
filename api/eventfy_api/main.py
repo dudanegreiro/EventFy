@@ -1538,7 +1538,9 @@ def reservation_history(
 
 
 @app.exception_handler(UniqueViolation)
-async def handle_unique_violation(_: Request, exception: UniqueViolation) -> JSONResponse:
+async def handle_unique_violation(
+    _: Request, exception: UniqueViolation
+) -> JSONResponse:
     if getattr(exception.diag, "constraint_name", None) == USER_EMAIL_UNIQUE_CONSTRAINT:
         return JSONResponse(
             status_code=409,
