@@ -1343,6 +1343,9 @@ def test_new_reservation_uses_current_contract_policy(
     assert created.status_code == 201, created.text
     assert created.json()["prazo_contratual_dias"] == 60
     assert created.json()["prazo_contratual_politica"] == "pma-60d-v2"
+    created_at = datetime.fromisoformat(created.json()["criado_em"])
+    deadline = datetime.fromisoformat(created.json()["prazo_contratual_fim"])
+    assert deadline == created_at + timedelta(days=60)
 
 
 def test_existing_seed_reservation_keeps_legacy_contract_policy(

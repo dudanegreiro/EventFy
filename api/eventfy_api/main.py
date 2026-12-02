@@ -28,6 +28,7 @@ from eventfy_api.domain import (
     can_cancel_reservation,
     can_transition,
     cancellation_window_is_open,
+    contract_term_deadline,
     contract_term_policy,
     reservation_expiration_due,
     service_period_is_available,
@@ -1352,7 +1353,7 @@ def _reservation_for_user(
         )
     if _expire_if_overdue(connection, reservation):
         connection.commit()
-    return reservation
+    return _with_contract_term(reservation)
 
 
 def _record_transition(
@@ -1502,6 +1503,13 @@ def _expire_overdue_reservations(
     return [reservation["id_reserva"] for reservation in expired]
 
 
+def _with_contract_term(reservation: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **reservation,
+        "prazo_contratual_fim": contract_term_deadline(reservation["criado_em"]),
+    }
+
+
 def _raise_if_expired(reservation: dict[str, Any]) -> None:
     if reservation["status"] == "EXPIRADA":
         raise ApiError(
@@ -1638,7 +1646,7 @@ def create_reservation(
         "SOLICITADA",
         "Solicitacao criada.",
     )
-    return reservation
+    return _with_contract_term(reservation)
 
 
 @app.get("/api/reservas", response_model=list[ReservationResponse])
@@ -1661,7 +1669,7 @@ def list_reservations(
     ):
         connection.commit()
 
-    return connection.execute(
+    reservations = connection.execute(
         f"""
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
@@ -1674,6 +1682,7 @@ def list_reservations(
         """,
         (user["id_usuario"],),
     ).fetchall()
+    return [_with_contract_term(reservation) for reservation in reservations]
 
 
 @app.get("/api/reservas/{reservation_id}", response_model=ReservationResponse)

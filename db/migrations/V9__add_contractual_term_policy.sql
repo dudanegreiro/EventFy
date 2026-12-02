@@ -27,16 +27,11 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    IF NEW.prazo_contratual_dias IS NULL
-       OR NEW.prazo_contratual_politica IS NULL THEN
-        IF COALESCE(NEW.criado_em, now()) >=
-           timestamptz '2026-12-02 00:00:00+00' THEN
-            NEW.prazo_contratual_dias := 60;
-            NEW.prazo_contratual_politica := 'pma-60d-v2';
-        ELSE
-            NEW.prazo_contratual_dias := 45;
-            NEW.prazo_contratual_politica := 'pma-45d-v1';
-        END IF;
+    IF NEW.prazo_contratual_dias IS NULL THEN
+        NEW.prazo_contratual_dias := 60;
+    END IF;
+    IF NEW.prazo_contratual_politica IS NULL THEN
+        NEW.prazo_contratual_politica := 'pma-60d-v2';
     END IF;
     RETURN NEW;
 END;
