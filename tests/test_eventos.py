@@ -74,7 +74,9 @@ def test_only_the_owner_can_edit_or_deactivate_an_event(client: TestClient) -> N
         headers=auth(intruder),
         json={"nome": "Nome trocado"},
     )
-    removed = client.delete(f"/api/eventos/{event['id_evento']}", headers=auth(intruder))
+    removed = client.delete(
+        f"/api/eventos/{event['id_evento']}", headers=auth(intruder)
+    )
 
     assert edited.status_code == 403
     assert removed.status_code == 403

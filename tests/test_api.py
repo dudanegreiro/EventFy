@@ -1532,10 +1532,13 @@ def test_event_management_enforces_active_reservation_rules(
     assert deletion.status_code == 409
     assert deletion.json()["error"]["code"] == "EVENT_HAS_ACTIVE_RESERVATIONS"
 
-    assert client.post(
-        f"/api/reservas/{reservation_id}/analise",
-        headers=provider_headers,
-    ).status_code == 200
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/analise",
+            headers=provider_headers,
+        ).status_code
+        == 200
+    )
     refusal = client.post(
         f"/api/reservas/{reservation_id}/decisao",
         headers=provider_headers,
