@@ -95,7 +95,8 @@ Caso qualquer credencial real, token ou arquivo `.env` seja exposto em um commit
 
 ## 3. Evidência da Auditoria do Histórico do Repositório
 
-**Data da auditoria:** 26/11/2026 · **Escopo:** todos os commits e todas as branches (`--all`) do repositório `dudanegreiro/EventFy` até o commit `5e15fa1` (incluindo a promoção do backend no PR `#94`).
+**Auditoria inicial:** 26/11/2026 até o commit `5e15fa1` (PR `#94`).  
+**Reauditoria mais recente:** 02/12/2026 · **Escopo:** todos os commits e todas as branches (`--all`) do repositório `dudanegreiro/EventFy` até o commit `ee73405` (`origin/main`).
 
 ### Verificações executadas
 
@@ -104,7 +105,9 @@ Caso qualquer credencial real, token ou arquivo `.env` seja exposto em um commit
 2. **Varredura de padrões de segredos em todos os diffs do histórico** (tokens GitHub `ghp_`/`github_pat_`, chaves AWS `AKIA...`, chaves privadas `BEGIN ... PRIVATE KEY`, tokens `sk-...`, Slack `xox...`, Google `AIza...`):
    - **Resultado:** `0` ocorrências encontradas.
 3. **Inspeção das ocorrências de `URL_DO_BANCO` e `CHAVE_SECRETA_JWT` no histórico:**
-   - **Resultado:** apenas valores fictícios ilustrativos em `.env.example` (ex.: `SUBSTITUA_LOCALMENTE`, `troque-esta-senha`, campo vazio).
+   - **Resultado:** apenas valores fictícios ilustrativos em `.env.example` (ex.: `SUBSTITUA_LOCALMENTE`, `troque-esta-senha`, campo vazio) e credenciais efêmeras isoladas de CI/testes automatizados (`eventfy_ci_local_only`, fixtures sintéticas).
+
+Além disso, `.github/workflows/secrets-check.yml` bloqueia em `.env.example` qualquer valor real tanto em `CHAVE_SECRETA_JWT` quanto em `URL_DO_BANCO` (exigindo placeholders reconhecidos).
 
 ### Comandos reproduzíveis para reauditoria
 
