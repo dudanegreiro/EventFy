@@ -69,7 +69,14 @@ Para retornar à versão anterior da aplicação, primeiro faça o rollback do c
 .\scripts\restore-db.ps1 -Database eventfy -BackupFile .\backups\eventfy-predeploy.dump -Confirm
 ```
 
-Mantenha o backup fora do repositório, restrinja seu acesso e valide a restauração em um banco isolado antes de depender dela. Os scripts não alegam que um restore foi executado neste ambiente.
+Se o banco foi atualizado e possui objetos novos ligados às tabelas antigas, use `-RecreateSchema` para remover o `public` antes da restauração. Prefira primeiro criar ou apontar para um banco isolado e validar o rollback nele:
+
+```powershell
+$env:PGPASSWORD = 'senha-local'
+.\scripts\restore-db.ps1 -Database eventfy_rollback -BackupFile .\backups\eventfy-predeploy.dump -RecreateSchema -Confirm
+```
+
+Não use `postgres`, `template0` ou `template1` como destino. Mantenha o backup fora do repositório, restrinja seu acesso e forneça a senha por `PGPASSWORD` ou `pgpass`; backups podem conter e-mails e hashes. Valide a restauração em um banco isolado antes de depender dela.
 
 ## Acessar pelo pgAdmin
 

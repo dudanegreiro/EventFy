@@ -7,7 +7,8 @@ param(
     [string]$Server = $(if ($env:PGHOST) { $env:PGHOST } else { 'localhost' }),
     [ValidateRange(1, 65535)]
     [int]$Port = $(if ($env:PGPORT) { [int]$env:PGPORT } else { 5432 }),
-    [string]$Username = $(if ($env:PGUSER) { $env:PGUSER } else { 'postgres' })
+    [string]$Username = $(if ($env:PGUSER) { [string]$env:PGUSER } else { 'postgres' }),
+    [switch]$RecreateSchema
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,6 +19,14 @@ if ($Database -in @('postgres', 'template0', 'template1')) {
 }
 if (-not $PSCmdlet.ShouldProcess($Database, "Substituir todos os objetos pelo backup '$backup'")) {
     return
+}
+
+if ($RecreateSchema) {
+    $psql = Get-Command psql -ErrorAction Stop
+    & $psql.Source --host $Server --port $Port --username $Username --dbname $Database --set ON_ERROR_STOP=1 --command 'DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;'
+    if ($LASTEXITCODE -ne 0) {
+        throw "Falha ao recriar o schema public no banco '$Database'."
+    }
 }
 
 & $pgRestore.Source --clean --if-exists --no-owner --no-privileges --exit-on-error --host $Server --port $Port --username $Username --dbname $Database $backup

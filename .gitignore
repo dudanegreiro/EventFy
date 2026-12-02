@@ -26,3 +26,7 @@ Thumbs.db
 .vscode/
 *.swp
 *.log
+
+# backups locais com dados pessoais
+backups/
+*.dump
