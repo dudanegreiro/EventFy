@@ -1,10 +1,11 @@
-import io
+import logging
+import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from pathlib import Path
+from math import ceil
+from time import perf_counter
 from typing import Any
 from uuid import UUID, uuid4
-import zipfile
 
 import psycopg
 from fastapi import Depends, FastAPI, File, Query, Request, UploadFile
@@ -13,9 +14,30 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from psycopg.errors import ExclusionViolation, ForeignKeyViolation, UniqueViolation
 
+from eventfy_api.attachments import (
+    MAX_ATTACHMENT_BYTES,
+    delete_stored_file,
+    resolve_attachment_path,
+    save_attachment_bytes,
+    validate_attachment_upload,
+)
 from eventfy_api.config import Settings, get_settings
 from eventfy_api.database import get_connection
+from eventfy_api.domain import (
+    RESERVATION_RESPONSE_SLA,
+    can_cancel_reservation,
+    can_transition,
+    cancellation_window_is_open,
+    reservation_expiration_due,
+    service_period_is_available,
+)
 from eventfy_api.errors import ApiError, error_response
+from eventfy_api.observability import (
+    REQUEST_ID_CTX,
+    configure_logging,
+    log_critical_alert,
+    normalize_request_id,
+)
 from eventfy_api.schemas import (
     AvailabilityCreate,
     CancellationResponse,
@@ -40,9 +62,14 @@ from eventfy_api.schemas import (
 )
 from eventfy_api.security import create_access_token, get_current_user, require_role
 
+configure_logging()
+http_logger = logging.getLogger("eventfy.http")
+health_logger = logging.getLogger("eventfy.health")
+USER_EMAIL_UNIQUE_CONSTRAINT = "usuario_email_lower_uk"
+
 app = FastAPI(
     title="EventFy API",
-    version="0.1.0",
+    version=os.getenv("VERSAO_APP", "0.2.0"),
     description="API REST para catalogo, eventos e fluxo principal de reservas.",
 )
 app.add_middleware(
@@ -58,17 +85,41 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MAX_ATTACHMENT_BYTES = 10_000_000
-ATTACHMENT_TYPES = {
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-    ".pdf": "application/pdf",
-    ".docx": (
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    ),
-}
+
+@app.middleware("http")
+async def observability_middleware(request: Request, call_next):
+    request_id = normalize_request_id(request.headers.get("X-Request-ID"), uuid4().hex)
+    request.state.request_id = request_id
+    token = REQUEST_ID_CTX.set(request_id)
+    started = perf_counter()
+    try:
+        response = await call_next(request)
+    finally:
+        REQUEST_ID_CTX.reset(token)
+
+    duration_ms = round((perf_counter() - started) * 1000, 2)
+    response.headers["X-Request-ID"] = request_id
+    extra = {
+        "event": "http_request",
+        "request_id": request_id,
+        "method": request.method,
+        "path": request.url.path,
+        "status_code": response.status_code,
+        "duration_ms": duration_ms,
+    }
+    if response.status_code >= 500:
+        extra["alert"] = True
+        http_logger.error("Requisicao finalizada com erro de servidor.", extra=extra)
+    elif response.status_code >= 400:
+        http_logger.warning("Requisicao recusada ou invalida.", extra=extra)
+    else:
+        http_logger.info("Requisicao processada.", extra=extra)
+    return response
+
+
+LOGIN_MAX_FAILED_ATTEMPTS = 5
+LOGIN_FAILURE_WINDOW = timedelta(minutes=15)
+LOGIN_LOCKOUT_DURATION = timedelta(minutes=15)
 
 
 @app.exception_handler(ApiError)
@@ -103,9 +154,62 @@ async def handle_validation_error(
     )
 
 
+@app.exception_handler(Exception)
+async def handle_unexpected_error(
+    request: Request,
+    exception: Exception,
+) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", None) or normalize_request_id(
+        request.headers.get("X-Request-ID"), uuid4().hex
+    )
+    log_critical_alert(
+        http_logger,
+        event="unhandled_exception",
+        message=f"Erro interno nao tratado em {request.method} {request.url.path}.",
+        error_type=type(exception).__name__,
+        error_code="INTERNAL_ERROR",
+        request_id=request_id,
+    )
+    return JSONResponse(
+        status_code=500,
+        content=error_response("INTERNAL_ERROR", "Erro interno inesperado."),
+        headers={"X-Request-ID": request_id},
+    )
+
+
 @app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health(
+    settings: Settings = Depends(get_settings),
+) -> JSONResponse:
+    try:
+        with psycopg.connect(settings.url_do_banco, connect_timeout=3) as conn:
+            conn.execute("SELECT 1").fetchone()
+    except psycopg.Error as exc:
+        log_critical_alert(
+            health_logger,
+            event="database_unavailable",
+            message="Falha de conectividade com o PostgreSQL no health check.",
+            error_type=type(exc).__name__,
+            error_code="DATABASE_UNAVAILABLE",
+        )
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "degraded",
+                "version": settings.versao_app,
+                "environment": settings.ambiente,
+                "database": "unavailable",
+            },
+        )
+    return JSONResponse(
+        status_code=200,
+        content={
+            "status": "ok",
+            "version": settings.versao_app,
+            "environment": settings.ambiente,
+            "database": "ok",
+        },
+    )
 
 
 @app.post("/api/auth/login", response_model=TokenResponse)
@@ -114,6 +218,30 @@ def login(
     settings: Settings = Depends(get_settings),
     connection: psycopg.Connection = Depends(get_connection),
 ) -> TokenResponse:
+    email = request.email.strip().lower()
+    now = datetime.now(timezone.utc)
+    connection.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+        (email,),
+    )
+    attempt = connection.execute(
+        """
+        SELECT falhas, janela_inicio, bloqueado_ate
+        FROM public.tentativa_login
+        WHERE email_digest = digest(%s, 'sha256')
+        FOR UPDATE
+        """,
+        (email,),
+    ).fetchone()
+    if attempt and attempt["bloqueado_ate"] and attempt["bloqueado_ate"] > now:
+        retry_after = max(1, ceil((attempt["bloqueado_ate"] - now).total_seconds()))
+        raise ApiError(
+            429,
+            "LOGIN_RATE_LIMITED",
+            "Muitas tentativas de login. Tente novamente mais tarde.",
+            {"Retry-After": str(retry_after)},
+        )
+
     user = connection.execute(
         """
         SELECT id_usuario, tipo_usuario
@@ -122,16 +250,53 @@ def login(
           AND ativo
           AND senha_hash = crypt(%s, senha_hash)
         """,
-        (request.email, request.senha),
+        (email, request.senha),
     ).fetchone()
     if user is None:
+        if attempt and attempt["janela_inicio"] > now - LOGIN_FAILURE_WINDOW:
+            failures = attempt["falhas"] + 1
+            window_started = attempt["janela_inicio"]
+        else:
+            failures = 1
+            window_started = now
+        locked_until = (
+            now + LOGIN_LOCKOUT_DURATION
+            if failures >= LOGIN_MAX_FAILED_ATTEMPTS
+            else None
+        )
+        connection.execute(
+            """
+            INSERT INTO public.tentativa_login (
+                email_digest, falhas, janela_inicio, bloqueado_ate, atualizado_em
+            )
+            VALUES (digest(%s, 'sha256'), %s, %s, %s, %s)
+            ON CONFLICT (email_digest) DO UPDATE SET
+                falhas = EXCLUDED.falhas,
+                janela_inicio = EXCLUDED.janela_inicio,
+                bloqueado_ate = EXCLUDED.bloqueado_ate,
+                atualizado_em = EXCLUDED.atualizado_em
+            """,
+            (email, failures, window_started, locked_until, now),
+        )
+        # Failed-attempt counters must persist despite the API error response.
+        connection.commit()
+        if locked_until is not None:
+            raise ApiError(
+                429,
+                "LOGIN_RATE_LIMITED",
+                "Muitas tentativas de login. Tente novamente mais tarde.",
+                {"Retry-After": str(ceil(LOGIN_LOCKOUT_DURATION.total_seconds()))},
+            )
         raise ApiError(
             401,
             "INVALID_CREDENTIALS",
             "E-mail ou senha invalidos.",
             {"WWW-Authenticate": "Bearer"},
         )
-    now = datetime.now(timezone.utc)
+    connection.execute(
+        "DELETE FROM public.tentativa_login WHERE email_digest = digest(%s, 'sha256')",
+        (email,),
+    )
     expires_at = now + timedelta(minutes=settings.duracao_token_minutos)
     token_id = uuid4()
     connection.execute(
@@ -259,44 +424,6 @@ def _owned_service(
     if service["id_prestador"] != user["id_usuario"]:
         raise ApiError(403, "FORBIDDEN", "Voce nao e titular deste servico.")
     return service
-
-
-def _detect_attachment_type(filename: str, content: bytes) -> str | None:
-    if filename.rsplit(".", 1)[-1].lower() not in {
-        extension.removeprefix(".") for extension in ATTACHMENT_TYPES
-    }:
-        return None
-
-    extension = Path(filename).suffix.lower()
-    if content.startswith(b"\xff\xd8\xff"):
-        detected = "image/jpeg"
-    elif content.startswith(b"\x89PNG\r\n\x1a\n"):
-        detected = "image/png"
-    elif (
-        len(content) >= 12
-        and content.startswith(b"RIFF")
-        and content[8:12] == b"WEBP"
-    ):
-        detected = "image/webp"
-    elif content.startswith(b"%PDF-"):
-        detected = "application/pdf"
-    elif zipfile.is_zipfile(io.BytesIO(content)):
-        try:
-            with zipfile.ZipFile(io.BytesIO(content)) as archive:
-                names = set(archive.namelist())
-        except zipfile.BadZipFile:
-            return None
-        if {"[Content_Types].xml", "word/document.xml"}.issubset(names):
-            detected = (
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            )
-        else:
-            return None
-    else:
-        return None
-    if ATTACHMENT_TYPES.get(extension) != detected:
-        return None
-    return detected
 
 
 @app.get("/api/servicos", response_model=list[PublicService])
@@ -502,12 +629,11 @@ def update_service(
     user: dict[str, Any] = Depends(require_role("PRESTADOR")),
     connection: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, Any]:
-    service = _owned_service(connection, service_id, user)
+    _owned_service(connection, service_id, user)
     changes = request.model_dump(exclude_unset=True)
-    if (
-        {"preco", "localizacao"}.intersection(changes)
-        and _service_has_active_reservations(connection, service_id)
-    ):
+    if {"preco", "localizacao"}.intersection(
+        changes
+    ) and _service_has_active_reservations(connection, service_id):
         raise ApiError(
             409,
             "SERVICE_HAS_ACTIVE_RESERVATIONS",
@@ -565,7 +691,9 @@ def add_service_availability(
 ) -> dict[str, Any]:
     service = _owned_service(connection, service_id, user)
     if not service["ativo"]:
-        raise ApiError(409, "SERVICE_INACTIVE", "Nao e possivel editar servico inativo.")
+        raise ApiError(
+            409, "SERVICE_INACTIVE", "Nao e possivel editar servico inativo."
+        )
     if _service_has_active_reservations(connection, service_id):
         raise ApiError(
             409,
@@ -659,7 +787,9 @@ def upload_service_file(
 ) -> dict[str, Any]:
     service = _owned_service(connection, service_id, user)
     if not service["ativo"]:
-        raise ApiError(409, "SERVICE_INACTIVE", "Nao e possivel editar servico inativo.")
+        raise ApiError(
+            409, "SERVICE_INACTIVE", "Nao e possivel editar servico inativo."
+        )
     if _service_has_active_reservations(connection, service_id):
         raise ApiError(
             409,
@@ -667,39 +797,13 @@ def upload_service_file(
             "Anexos nao podem ser alterados enquanto houver reservas ativas.",
         )
 
-    filename = Path(file.filename or "").name
-    if not filename or len(filename) > 255:
-        raise ApiError(422, "INVALID_FILE_NAME", "Nome do arquivo invalido.")
     content = file.file.read(MAX_ATTACHMENT_BYTES + 1)
-    if not content:
-        raise ApiError(422, "EMPTY_FILE", "O arquivo enviado esta vazio.")
-    if len(content) > MAX_ATTACHMENT_BYTES:
-        raise ApiError(
-            413,
-            "FILE_TOO_LARGE",
-            "O tamanho maximo permitido por arquivo e 10.000.000 bytes.",
-        )
-
-    detected_type = _detect_attachment_type(filename, content)
-    if detected_type is None or file.content_type != detected_type:
-        raise ApiError(
-            415,
-            "UNSUPPORTED_FILE_TYPE",
-            "Envie JPEG, PNG, WebP, PDF ou DOCX com tipo MIME correspondente ao conteudo.",
-        )
+    filename, detected_type = validate_attachment_upload(
+        file.filename, file.content_type, content
+    )
 
     file_key = uuid4()
-    file_path = settings.local_dos_arquivos / str(file_key)
-    try:
-        file_path.parent.mkdir(parents=True, exist_ok=True)
-        with file_path.open("xb") as stored_file:
-            stored_file.write(content)
-    except OSError as exception:
-        raise ApiError(
-            500,
-            "FILE_STORAGE_ERROR",
-            "Nao foi possivel armazenar o arquivo.",
-        ) from exception
+    file_path = save_attachment_bytes(settings.local_dos_arquivos, file_key, content)
 
     file_url = f"/api/arquivos/{file_key}"
     try:
@@ -722,7 +826,7 @@ def upload_service_file(
         ).fetchone()
         connection.commit()
     except psycopg.Error:
-        file_path.unlink(missing_ok=True)
+        delete_stored_file(file_path)
         raise
     return metadata
 
@@ -744,7 +848,7 @@ def download_service_file(
     ).fetchone()
     if file_record is None:
         raise ApiError(404, "FILE_NOT_FOUND", "Arquivo nao encontrado.")
-    file_path = settings.local_dos_arquivos / str(file_key)
+    file_path = resolve_attachment_path(settings.local_dos_arquivos, file_key)
     if not file_path.is_file():
         raise ApiError(404, "FILE_NOT_FOUND", "Arquivo nao encontrado.")
     return FileResponse(
@@ -954,8 +1058,12 @@ def _expire_if_overdue(
 ) -> bool:
     if reservation["status"] not in {"SOLICITADA", "EM_ANALISE", "APROVADA"}:
         return False
-    deadline = _expiration_started_at(connection, reservation) + timedelta(hours=48)
-    if datetime.now(timezone.utc) < deadline:
+    state_entered_at = _expiration_started_at(connection, reservation)
+    if not reservation_expiration_due(
+        reservation["status"],
+        state_entered_at,
+        datetime.now(timezone.utc),
+    ):
         return False
     _transition_to_expired(connection, reservation)
     return True
@@ -1001,12 +1109,12 @@ def _expire_overdue_reservations(
         ) AS sla
         WHERE r.ativo
           AND r.status IN ('SOLICITADA', 'EM_ANALISE', 'APROVADA')
-          AND sla.estado_desde <= %s - interval '48 hours'
+          AND sla.estado_desde <= %s
           {extra_filter}
         ORDER BY sla.estado_desde, r.id_reserva
         {lock_clause}
         """,
-        (now, *scope_params),
+        (now - RESERVATION_RESPONSE_SLA, *scope_params),
     ).fetchall()
     for reservation in expired:
         _transition_to_expired(connection, reservation)
@@ -1060,37 +1168,38 @@ def create_reservation(
     if service is None:
         raise ApiError(404, "SERVICE_NOT_FOUND", "Servico nao encontrado.")
 
-    availability = connection.execute(
+    service_periods = connection.execute(
         """
-        SELECT
-            EXISTS (
-                SELECT 1
-                FROM public.disponibilidade_servico AS d
-                WHERE d.id_servico = %s
-                  AND d.ativo
-                  AND d.tipo = 'DISPONIVEL'
-                  AND tstzrange(d.data_inicio, d.data_fim, '[)')
-                      @> tstzrange(%s, %s, '[)')
-            )
-            AND NOT EXISTS (
-                SELECT 1
-                FROM public.disponibilidade_servico AS d
-                WHERE d.id_servico = %s
-                  AND d.ativo
-                  AND d.tipo = 'BLOQUEIO_MANUAL'
-                  AND tstzrange(d.data_inicio, d.data_fim, '[)')
-                      && tstzrange(%s, %s, '[)')
-            ) AS disponivel
+        SELECT data_inicio, data_fim, tipo
+        FROM public.disponibilidade_servico
+        WHERE id_servico = %s
+          AND ativo
+          AND tipo IN ('DISPONIVEL', 'BLOQUEIO_MANUAL')
+          AND data_inicio < %s
+          AND data_fim > %s
         """,
         (
             request.id_servico,
-            request.data_inicio,
             request.data_fim,
-            request.id_servico,
             request.data_inicio,
-            request.data_fim,
         ),
-    ).fetchone()["disponivel"]
+    ).fetchall()
+    available_periods = [
+        (period["data_inicio"], period["data_fim"])
+        for period in service_periods
+        if period["tipo"] == "DISPONIVEL"
+    ]
+    blocking_periods = [
+        (period["data_inicio"], period["data_fim"])
+        for period in service_periods
+        if period["tipo"] == "BLOQUEIO_MANUAL"
+    ]
+    availability = service_period_is_available(
+        request.data_inicio,
+        request.data_fim,
+        available_periods,
+        blocking_periods,
+    )
     if not availability:
         raise ApiError(
             409,
@@ -1201,7 +1310,7 @@ def begin_analysis(
 ) -> dict[str, Any]:
     reservation = _reservation_for_user(connection, reservation_id, user)
     _raise_if_expired(reservation)
-    if reservation["status"] != "SOLICITADA":
+    if not can_transition(reservation["status"], "EM_ANALISE"):
         raise ApiError(
             409,
             "INVALID_RESERVATION_STATE",
@@ -1239,7 +1348,7 @@ def decide_reservation(
 ) -> dict[str, Any]:
     reservation = _reservation_for_user(connection, reservation_id, user)
     _raise_if_expired(reservation)
-    if reservation["status"] != "EM_ANALISE":
+    if not can_transition(reservation["status"], request.decisao):
         raise ApiError(
             409,
             "INVALID_RESERVATION_STATE",
@@ -1312,20 +1421,16 @@ def cancel_reservation(
     reservation = _reservation_for_user(connection, reservation_id, user)
     _raise_if_expired(reservation)
     status = reservation["status"]
-    organizer_can_cancel = user["tipo_usuario"] == "ORGANIZADOR" and status in {
-        "SOLICITADA",
-        "EM_ANALISE",
-        "APROVADA",
-        "CONFIRMADA",
-    }
-    provider_can_cancel = user["tipo_usuario"] == "PRESTADOR" and status == "CONFIRMADA"
-    if not (organizer_can_cancel or provider_can_cancel):
+    if not can_cancel_reservation(user["tipo_usuario"], status):
         raise ApiError(
             409,
             "INVALID_RESERVATION_STATE",
             "Seu papel nao pode cancelar a reserva neste estado.",
         )
-    if datetime.now(timezone.utc) >= reservation["evento_data_inicio"]:
+    if not cancellation_window_is_open(
+        reservation["evento_data_inicio"],
+        datetime.now(timezone.utc),
+    ):
         raise ApiError(
             409,
             "CANCELLATION_WINDOW_CLOSED",
@@ -1375,7 +1480,7 @@ def confirm_reservation(
 ) -> dict[str, Any]:
     reservation = _reservation_for_user(connection, reservation_id, user)
     _raise_if_expired(reservation)
-    if reservation["status"] != "APROVADA":
+    if not can_transition(reservation["status"], "CONFIRMADA"):
         raise ApiError(
             409,
             "INVALID_RESERVATION_STATE",
@@ -1476,7 +1581,17 @@ def reservation_history(
 
 
 @app.exception_handler(UniqueViolation)
-async def handle_unique_violation(_: Request, __: UniqueViolation) -> JSONResponse:
+async def handle_unique_violation(
+    _: Request, exception: UniqueViolation
+) -> JSONResponse:
+    if getattr(exception.diag, "constraint_name", None) == USER_EMAIL_UNIQUE_CONSTRAINT:
+        return JSONResponse(
+            status_code=409,
+            content=error_response(
+                "EMAIL_ALREADY_REGISTERED",
+                "Este e-mail já está cadastrado.",
+            ),
+        )
     return JSONResponse(
         status_code=409,
         content=error_response(
