@@ -20,11 +20,9 @@ from psycopg.errors import ExclusionViolation, ForeignKeyViolation, UniqueViolat
 from eventfy_api.config import Settings, get_settings
 from eventfy_api.database import get_connection
 from eventfy_api.domain import (
-    RESERVATION_RESPONSE_SLA,
     can_cancel_reservation,
     can_transition,
     cancellation_window_is_open,
-    reservation_expiration_due,
     service_period_is_available,
 )
 from eventfy_api.errors import ApiError, error_response
@@ -1678,7 +1676,9 @@ def reservation_history(
 
 
 @app.exception_handler(UniqueViolation)
-async def handle_unique_violation(_: Request, exception: UniqueViolation) -> JSONResponse:
+async def handle_unique_violation(
+    _: Request, exception: UniqueViolation
+) -> JSONResponse:
     if getattr(exception.diag, "constraint_name", None) == USER_EMAIL_UNIQUE_CONSTRAINT:
         return JSONResponse(
             status_code=409,

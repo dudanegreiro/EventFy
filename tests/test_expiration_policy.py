@@ -59,13 +59,16 @@ def test_contract_created_at_cutover_uses_new_deadline() -> None:
 def test_configured_expiration_boundary(elapsed_hours: float, expected: bool) -> None:
     entered_at = datetime(2026, 2, 1, tzinfo=timezone.utc)
 
-    assert reservation_is_expired(
-        entered_at + timedelta(hours=elapsed_hours),
-        entered_at,
-        72,
-        contract_created_at=entered_at,
-        effective_at=entered_at,
-    ) is expected
+    assert (
+        reservation_is_expired(
+            entered_at + timedelta(hours=elapsed_hours),
+            entered_at,
+            72,
+            contract_created_at=entered_at,
+            effective_at=entered_at,
+        )
+        is expected
+    )
 
 
 @pytest.mark.parametrize(
@@ -75,9 +78,10 @@ def test_configured_expiration_boundary(elapsed_hours: float, expected: bool) ->
 def test_legacy_expiration_boundary(elapsed_hours: float, expected: bool) -> None:
     entered_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
-    assert reservation_is_expired(
-        entered_at + timedelta(hours=elapsed_hours), entered_at
-    ) is expected
+    assert (
+        reservation_is_expired(entered_at + timedelta(hours=elapsed_hours), entered_at)
+        is expected
+    )
 
 
 def test_expiration_deadline_rejects_non_positive_hours() -> None:

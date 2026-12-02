@@ -50,6 +50,7 @@ class Settings(BaseSettings):
             raise ValueError("PRAZO_EXPIRACAO_APOS deve incluir fuso horario")
         return value
 
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

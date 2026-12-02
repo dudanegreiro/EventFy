@@ -362,6 +362,8 @@ def test_registration_rejects_duplicate_email_ignoring_case_and_whitespace(
         "code": "EMAIL_ALREADY_REGISTERED",
         "message": "Este e-mail já está cadastrado.",
     }
+
+
 def test_login_blocks_email_after_five_consecutive_failures(
     client: TestClient,
     test_settings: Settings,
@@ -998,9 +1000,7 @@ def test_custom_expiration_cutover_preserves_legacy_contracts(
                 (created_at, reservation_id),
             )
 
-    admin_headers = {
-        "Authorization": f"Bearer {access_token(client, ADMIN_EMAIL)}"
-    }
+    admin_headers = {"Authorization": f"Bearer {access_token(client, ADMIN_EMAIL)}"}
     real_datetime = datetime
 
     class BoundaryDateTime(real_datetime):

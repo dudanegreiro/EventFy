@@ -107,9 +107,7 @@ def test_expiration_uses_an_explicit_clock_and_the_48_hour_boundary() -> None:
     entered_state_at = now - RESERVATION_RESPONSE_SLA
 
     # Act
-    due_at_boundary = reservation_expiration_due(
-        "SOLICITADA", entered_state_at, now
-    )
+    due_at_boundary = reservation_expiration_due("SOLICITADA", entered_state_at, now)
     due_one_second_early = reservation_expiration_due(
         "SOLICITADA", entered_state_at + timedelta(seconds=1), now
     )
@@ -139,9 +137,7 @@ def test_service_is_available_when_one_period_covers_request_without_overlap() -
     # Arrange
     request_start = datetime(2030, 6, 1, 10, tzinfo=timezone.utc)
     request_end = datetime(2030, 6, 1, 12, tzinfo=timezone.utc)
-    available_periods = [
-        (datetime(2030, 6, 1, 9, tzinfo=timezone.utc), request_end)
-    ]
+    available_periods = [(datetime(2030, 6, 1, 9, tzinfo=timezone.utc), request_end)]
 
     # Act
     available = service_period_is_available(
