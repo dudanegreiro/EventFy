@@ -1,10 +1,15 @@
 import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
+if str(ROOT / "api") not in sys.path:
+    sys.path.insert(0, str(ROOT / "api"))
+
+from eventfy_api.config import parse_cors_origins  # noqa: E402
 
 
 def _load_preflight_module():
@@ -18,18 +23,15 @@ def _load_preflight_module():
 
 class TestEvt35DeployProcedure(unittest.TestCase):
     def test_operacao_md_covers_issue_55_acceptance_criteria(self) -> None:
-        document = (ROOT / "OPERACAO.md").read_text(encoding="utf-8")
+        root_entrypoint = (ROOT / "OPERACAO.md").read_text(encoding="utf-8")
+        self.assertIn("docs/OPERACAO.md", root_entrypoint)
+        self.assertIn("EVT-35", root_entrypoint)
 
-        required_sections = (
-            "## 1. Objetivo e Identificação do Artefato Implantado",
-            "## 2. Pré-requisitos e Segredos (Sem Credenciais no Repositório)",
-            "## 3. Ordem Obrigatória de Implantação",
-            "## 4. Passo a Passo Repetível (Executável por Outra Pessoa)",
-            "## 5. Proteção Contra Configuração Parcial e Plano de Falha / Rollback",
-            "## 6. Checklist de Registro de Implantação (Evidência Operacional)",
+        document = (ROOT / "docs" / "OPERACAO.md").read_text(encoding="utf-8")
+        section_marker = (
+            "### 8.3 Procedimento repetível de implantação em nuvem (EVT-35 / #55)"
         )
-        for section in required_sections:
-            self.assertIn(section, document)
+        self.assertIn(section_marker, document)
 
         required_terms = (
             "commit SHA",
@@ -42,6 +44,7 @@ class TestEvt35DeployProcedure(unittest.TestCase):
             "/api/health",
             "rollback",
             "configuração parcial",
+            "window.EVENTFY_API_URL",
         )
         lowered = document.lower()
         for term in required_terms:
@@ -57,7 +60,7 @@ class TestEvt35DeployProcedure(unittest.TestCase):
         self.assertIn("sync: false", content)
         self.assertNotIn("SUBSTITUA_LOCALMENTE", content)
 
-    def test_deploy_workflow_enforces_main_tag_order_and_health(self) -> None:
+    def test_deploy_workflow_enforces_main_tag_commit_and_version(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(
             encoding="utf-8"
         )
@@ -67,13 +70,42 @@ class TestEvt35DeployProcedure(unittest.TestCase):
             "deploy_preflight.py",
             "python scripts/db_setup.py",
             "PYTHONPATH=api pytest -q",
+            "RENDER_API_KEY",
+            "commitId",
             "RENDER_DEPLOY_HOOK_URL",
             "APP_HEALTH_URL",
             "/api/health",
+            "--verify-health-payload",
+            "--expected-version",
             "deploy-manifest.json",
         )
         for fragment in expected_fragments:
             self.assertIn(fragment, workflow)
+
+    def test_verify_health_payload_requires_exact_version(self) -> None:
+        preflight = _load_preflight_module()
+        ok_payload = json.dumps(
+            {
+                "status": "ok",
+                "database": "ok",
+                "version": "v1.0.0",
+                "environment": "producao",
+            }
+        )
+        preflight.verify_health_payload(ok_payload, "v1.0.0")
+        with self.assertRaises(ValueError):
+            preflight.verify_health_payload(ok_payload, "v1.0.1")
+
+    def test_cors_origins_parser_supports_custom_origins(self) -> None:
+        parsed = parse_cors_origins(
+            " https://eventfy.example.com , http://127.0.0.1:5500 "
+        )
+        self.assertEqual(
+            parsed,
+            ["https://eventfy.example.com", "http://127.0.0.1:5500"],
+        )
+        defaulted = parse_cors_origins("   ")
+        self.assertIn("http://127.0.0.1:5500", defaulted)
 
     def test_preflight_rejects_partial_or_placeholder_config(self) -> None:
         preflight = _load_preflight_module()

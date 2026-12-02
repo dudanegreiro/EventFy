@@ -217,6 +217,28 @@ O health check da API fica em `http://127.0.0.1:8000/api/health`; a documentaç�
 
 Use `Ctrl+C` para encerrar o servidor. Nas próximas execuções, basta iniciar o PostgreSQL e repetir o comando do Uvicorn. O esquema, as migrações e as contas fictícias estão descritos em [Banco de dados local](./docs/DATABASE.md); as rotas e credenciais de demonstração estão em [API REST](./docs/API.md).
 
+### Verificação local de qualidade (formatador, lint, build e cobertura)
+
+As ferramentas de estilo e cobertura (`ruff` e `pytest-cov`) estão configuradas em [`pyproject.toml`](./pyproject.toml) e executam automaticamente no CI ([`.github/workflows/quality.yml`](./.github/workflows/quality.yml)). Para rodar a verificação completa localmente:
+
+**Windows (PowerShell)**
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\scripts\check.ps1
+```
+
+*(Para corrigir formatação e lint automaticamente, execute `.\scripts\check.ps1 -Fix`.)*
+
+**Linux ou macOS**
+
+```sh
+.venv/bin/python -m pip install -r requirements-dev.txt
+ruff format --check --diff . && ruff check . && python -m compileall -q api dev tests && PYTHONPATH=api pytest --cov=api/eventfy_api --cov-report=term-missing
+```
+
+A política de uso da cobertura e as áreas justificadamente sem cobertura constam em [`TESTES.md`](./TESTES.md#6-cobertura-de-código-e-justificativa-das-áreas-sem-cobertura-evt-27-47).
+
 ---
 
 ## 📚 Documentação
@@ -227,6 +249,8 @@ Use `Ctrl+C` para encerrar o servidor. Nas próximas execuções, basta iniciar 
 | [`docs/REVIEW-PARCIAL-EVT-08.md`](./docs/REVIEW-PARCIAL-EVT-08.md) | Baseline e roteiro da demonstração parcial com plano de falha |
 | [`docs/DATABASE.md`](./docs/DATABASE.md) | Configuração do PostgreSQL, migrações e dados de demonstração |
 | [`docs/API.md`](./docs/API.md) | Execução local, autenticação e contrato da API REST |
+| [`docs/AMBIENTES.md`](./docs/AMBIENTES.md) | Separação entre desenvolvimento, homologação e produção, variáveis e paridade de dados |
+| [`docs/PLATAFORMA-IMPLANTACAO.md`](./docs/PLATAFORMA-IMPLANTACAO.md) | Avaliação da plataforma de implantação (Render), alternativas descartadas, URLs e consequências aceitas |
 | [`docs/PROJETO.md`](./docs/PROJETO.md) | Organização, decisões, fichas CRC e critérios de isolamento |
 | [`docs/REQUISITOS.md`](./docs/REQUISITOS.md) | Especificação dos requisitos, backlog ordenado e critérios |
 | [`docs/TEMA.md`](./docs/TEMA.md) | Contextualização do tema, problemas, usuários e verificação |
@@ -237,7 +261,8 @@ Use `Ctrl+C` para encerrar o servidor. Nas próximas execuções, basta iniciar 
 | [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md) | Conferência cruzada formal entre artefatos |
 | [`docs/README_ENTREGA.md`](./docs/README_ENTREGA.md) | Baseline operacional, reprodução local e limites da entrega |
 | [`DADOS-PESSOAIS.md`](./DADOS-PESSOAIS.md) | Inventário LGPD, política de tratamento e regras para homologação |
-| [`OPERACAO.md`](./OPERACAO.md) | Procedimento repetível de implantação, ordem de execução e plano de falha/rollback (`EVT-35`) |
+| [`docs/OPERACAO.md`](./docs/OPERACAO.md) | Manual único de operação, backup/restauração, incidentes e implantação repetível (`EVT-35` / `EVT-39`) |
+| [`OPERACAO.md`](./OPERACAO.md) | Índice direto para a seção de implantação repetível no manual único (`EVT-35`) |
 | [`INSPECOES.md`](./INSPECOES.md) | Inspeção formal de requisitos da EVT-22 |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Processo de contribuição e diretrizes de revisão |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Registro de mudanças e versionamento semântico |

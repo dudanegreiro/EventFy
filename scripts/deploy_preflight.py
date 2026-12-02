@@ -144,6 +144,27 @@ def build_manifest(
     }
 
 
+def verify_health_payload(payload_text: str, expected_version: str) -> None:
+    """Confere JSON de /api/health para status ok, banco ok e versao exata."""
+    try:
+        data = json.loads(payload_text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Resposta /api/health nao e JSON valido: {exc}") from exc
+
+    if data.get("status") != "ok" or data.get("database") != "ok":
+        raise ValueError(
+            f"Health check degradado: status={data.get('status')} "
+            f"database={data.get('database')}"
+        )
+
+    actual_version = data.get("version")
+    if actual_version != expected_version:
+        raise ValueError(
+            f"Versao divergente em /api/health: esperado={expected_version} "
+            f"obtido={actual_version}"
+        )
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Validacao pre-implantacao e geracao de manifesto do EventFy."
@@ -169,6 +190,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         type=Path,
         default=None,
         help="Caminho de saida para o manifesto JSON do artefato implantado.",
+    )
+    parser.add_argument(
+        "--verify-health-payload",
+        default=None,
+        help="Payload JSON retornado por /api/health para validacao pos-deploy.",
+    )
+    parser.add_argument(
+        "--expected-version",
+        default="",
+        help="Tag ou commit SHA exato esperado no campo version do /api/health.",
     )
     parser.add_argument("--ambiente", default=os.getenv("AMBIENTE", "homologacao"))
     parser.add_argument("--commit", default="")
@@ -217,6 +248,20 @@ def main(argv: list[str] | None = None) -> int:
             encoding="utf-8",
         )
         print(f"Manifesto gerado em {args.generate_manifest}")
+
+    if args.verify_health_payload is not None:
+        if not args.expected_version:
+            print(
+                "Erro: informe --expected-version junto de --verify-health-payload.",
+                file=sys.stderr,
+            )
+            return 1
+        try:
+            verify_health_payload(args.verify_health_payload, args.expected_version)
+        except ValueError as exc:
+            print(f"Erro no health check: {exc}", file=sys.stderr)
+            return 1
+        print(f"Health check e versao confirmados: {args.expected_version}")
 
     return 0
 

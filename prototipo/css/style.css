@@ -34,3 +34,13 @@ form select{width:100%;padding:14px;border:1px solid #dfe3ea;border-radius:10px;
 .decision-form{margin:24px 0}
 .decision-actions{display:flex;flex-wrap:wrap;gap:12px}
 .decision-actions button{font:inherit}
+.header-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 18px}
+.session-box{display:flex;align-items:center;gap:10px}
+.session-role{padding:6px 10px;border-radius:999px;background:#eeeaff;color:var(--primary);font-size:12px;font-weight:900;letter-spacing:.06em}
+.session-exit{font:inherit;font-weight:700;color:var(--primary);background:none;border:0;padding:6px;cursor:pointer;min-height:44px}
+.session-exit:disabled{opacity:.6;cursor:default}
+.new-event{border:1px solid #dfe3ea;border-radius:12px;background:var(--bg);padding:16px 16px 0;margin-bottom:18px}
+code{background:#eeeaff;padding:2px 6px;border-radius:6px;font-size:13px}
+@media(max-width:520px){header{height:auto;min-height:72px;padding:10px 4%}.brand{font-size:22px}}
+/* Celular: marca e sessão na primeira linha, links de navegação na segunda. */
+@media(max-width:520px){header{flex-wrap:wrap;justify-content:flex-start;column-gap:0;row-gap:0}.header-links{display:contents}.brand{order:0;margin-right:auto}.session-box{order:1}header::after{content:"";order:2;flex-basis:100%;height:0}.header-links>a{order:3;margin-right:14px;padding:6px 0 4px;font-size:15px}}
