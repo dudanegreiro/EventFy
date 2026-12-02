@@ -46,6 +46,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - EVT-22 (#42) — Registro da inspeção formal dos requisitos, com papéis, achados classificados, retrabalho, recheck e rastreabilidade.
 - Documentação institucional, tema e papéis da equipe; arquivos de ambiente e instruções de Git.
 - Guia de navegação do protótipo e documentação das limitações da demonstração estática.
+- Cabeçalho do protótipo organizado em duas linhas em telas de até 520 px: marca e sessão na primeira, links de navegação na segunda (RNF-04).
 
 ### Preparação da versão
 - A próxima versão e a referência futura a `v0.1.0` devem ser confirmadas pela equipe antes da publicação: este changelog já registra `0.1.0` e `0.2.0`. A seção permanece `Unreleased` até essa decisão.
