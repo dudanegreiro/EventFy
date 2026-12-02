@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import re
 
 import pytest
 from pydantic import ValidationError
@@ -22,6 +24,18 @@ from eventfy_api.schemas import (
     ReservationDecision,
     ServiceEvaluationCreate,
 )
+
+
+def test_contractual_term_migration_has_unique_version() -> None:
+    migrations_dir = Path(__file__).resolve().parents[1] / "db" / "migrations"
+    versions = []
+    for migration in migrations_dir.glob("V*__*.sql"):
+        match = re.match(r"^V([0-9]+)__", migration.name)
+        assert match is not None
+        versions.append(int(match.group(1)))
+
+    assert len(versions) == len(set(versions))
+    assert 9 in versions
 
 
 @pytest.mark.parametrize(
