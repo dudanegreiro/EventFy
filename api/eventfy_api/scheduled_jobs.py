@@ -28,7 +28,6 @@ def run_once(settings: Settings | None = None) -> dict[str, list[int]]:
 
             expired = _expire_overdue_reservations(
                 connection,
-                settings,
                 skip_locked=True,
             )
             completed = connection.execute(
@@ -82,13 +81,17 @@ def run_once(settings: Settings | None = None) -> dict[str, list[int]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--once", action="store_true", help="Executa uma única varredura")
+    parser.add_argument(
+        "--once", action="store_true", help="Executa uma única varredura"
+    )
     parser.add_argument("--interval-seconds", type=int, default=60)
     args = parser.parse_args()
     if args.interval_seconds < 1:
         parser.error("--interval-seconds deve ser positivo")
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
     while True:
         try:
             run_once()

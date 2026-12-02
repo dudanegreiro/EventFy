@@ -363,6 +363,8 @@ def test_registration_rejects_duplicate_email_ignoring_case_and_whitespace(
         "code": "EMAIL_ALREADY_REGISTERED",
         "message": "Este e-mail já está cadastrado.",
     }
+
+
 def test_login_blocks_email_after_five_consecutive_failures(
     client: TestClient,
     test_settings: Settings,
@@ -1001,19 +1003,28 @@ def test_scheduled_job_finalizes_confirmed_reservation_once(
     )
     assert created.status_code == 201, created.text
     reservation_id = created.json()["id_reserva"]
-    assert client.post(
-        f"/api/reservas/{reservation_id}/analise",
-        headers=provider_headers,
-    ).status_code == 200
-    assert client.post(
-        f"/api/reservas/{reservation_id}/decisao",
-        headers=provider_headers,
-        json={"decisao": "APROVADA"},
-    ).status_code == 200
-    assert client.post(
-        f"/api/reservas/{reservation_id}/confirmacao",
-        headers=organizer_headers,
-    ).status_code == 200
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/analise",
+            headers=provider_headers,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/decisao",
+            headers=provider_headers,
+            json={"decisao": "APROVADA"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/confirmacao",
+            headers=organizer_headers,
+        ).status_code
+        == 200
+    )
 
     with psycopg.connect(test_settings.url_do_banco) as connection:
         connection.execute(
