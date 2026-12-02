@@ -15,7 +15,9 @@ Os casos são apresentados em tabelas com as seguintes colunas:
 | **Entrada** | Ação ou dado submetido ao sistema. |
 | **Resultado esperado** | Comportamento exigido do sistema. Resposta diferente caracteriza falha do teste. |
 
-Esta é uma primeira versão. Os casos devem ser conferidos pelo responsável pelo backend, quanto à viabilidade, e pela responsável pelos requisitos, quanto aos critérios de aceitação, antes de serem automatizados.
+Os testes unitários das regras puras estão em [`tests/test_domain_rules.py`](./tests/test_domain_rules.py); eles não abrem conexão com banco nem fazem chamadas de rede. Os testes de API e persistência ficam em [`tests/test_api.py`](./tests/test_api.py). O relógio dos testes unitários é passado como argumento às regras temporais, permitindo verificar limites sem espera real.
+
+Os cenários automatizados derivam dos critérios de [`docs/REQUISITOS.md`](./docs/REQUISITOS.md). A regra de avaliação é exercitada como política de domínio; sua rota de API pertence à implementação da EVT-18.
 
 ## 2. Estratégia
 
@@ -76,6 +78,11 @@ Os casos de aceitação (nível 4) são conduzidos na sessão com usuário exter
 | TC-AUT-03 | RF01 | Unidade | Valor limite: um abaixo do mínimo | Validar senha de 11 caracteres | Recusada |
 | TC-AUT-04 | RF02 | Integração | Partição: credenciais inválidas | Login com senha incorreta | Login recusado, sem informar qual dado está incorreto |
 | TC-AUT-05 | RF02 | Integração | Efeito persistente | Realizar logout e reutilizar o mesmo token | Requisição recusada, pois a sessão foi revogada |
+| TC-AUT-06 | RF01 | Integração | Valor limite: mínimo | Cadastrar com senha de exatamente 12 caracteres | Cadastro aceito (HTTP 201) |
+| TC-AUT-07 | RF01, RF02 | Integração | Valor limite: máximo em bytes | Cadastrar com senha de 72 bytes, uma só ASCII e outra com acento (`a`×70 + `ç`), e entrar com a mesma senha | Cadastro aceito e login autenticado |
+| TC-AUT-08 | RF01 | Integração | Valor limite: um acima do máximo | Cadastrar com senha de 73 bytes e 72 caracteres (`a`×71 + `ç`) | HTTP 422; a senha não aparece na resposta |
+| TC-AUT-09 | RF01 | Integração | Partição: contagem de caracteres e de bytes | Cadastrar com `ç`×37 (74 bytes, 37 caracteres) e com `ç`×11 (22 bytes, 11 caracteres) | Ambas recusadas com HTTP 422, pois o máximo conta bytes e o mínimo conta caracteres |
+| TC-AUT-10 | RF02, RNF-01 | Integração | Valor limite: último byte | Cadastrar senha de 72 bytes terminada em `b` e entrar com a mesma senha terminada em `c` | HTTP 401, pois o último byte é considerado |
 
 ### 3.3 Autorização
 
@@ -131,7 +138,7 @@ Os casos de aceitação (nível 4) são conduzidos na sessão com usuário exter
 Os casos abaixo não foram incluídos nesta versão por limite de escopo e prazo. Todos podem ser acrescentados quando a EVT-09 (#29) for executada.
 
 - **Agenda:** variações de sobreposição parcial (início, fim, contido, idêntico) pertencem à mesma classe de TC-AGD-02. Período inválido, limites do evento, concorrência entre serviços distintos e liberação por cancelamento também ficam de fora.
-- **Autenticação:** limite superior da senha (72 bytes), senha com acento e limite de tentativas de login (dívidas técnicas #89, #90 e #91).
+- **Autenticação:** limite de tentativas de login (dívida técnica #89). Os limites da senha, antes omitidos, constam em TC-AUT-06 a TC-AUT-10 (dívida técnica #91).
 - **Autorização:** usuário inativo, escopo do administrador sobre reservas alheias e adulteração do papel no token.
 - **Estados:** cancelamento sem justificativa, demais transições T01 a T13 isoladas e rotina de finalização (T12).
 - **Anexos:** conteúdo incompatível com a extensão declarada, remoção lógica e acesso por organizadores.
@@ -143,3 +150,19 @@ Os casos abaixo não foram incluídos nesta versão por limite de escopo e prazo
 |---|---|---|---|---|
 | DA-01 | Quais reservas ocupam a agenda? | A RN06 restringe o conflito a reservas `CONFIRMADA`. O banco (`reserva_sem_sobreposicao_ativa`) e a RN08 consideram todas as reservas ativas. | TC-AGD-02 e TC-EST-06 usam a regra do banco. | Responsáveis pelo backend e pela arquitetura |
 | DA-02 | A fronteira do intervalo inclui o instante final? | O banco usa intervalo semiaberto `[)`. O diagrama `sequencia-reserva.md` descreve o intervalo como fechado. | TC-AGD-03 usa o comportamento do banco; com intervalo fechado, o resultado seria HTTP 409. | Responsáveis pelo backend e pela arquitetura |
+
+Os testes de integração da API recriam o schema do banco descartável antes de cada caso para impedir que estado, histórico ou bloqueios de agenda de um teste contaminem outro. Configure `TEST_DATABASE_URL` para uma base isolada antes de executar `pytest -q tests/test_api.py`; não use banco com dados importantes.
+
+## 6. Cobertura de código e justificativa das áreas sem cobertura (EVT-27, #47)
+
+A cobertura de linhas e ramos é gerada automaticamente via `pytest --cov` (configurada em [`pyproject.toml`](./pyproject.toml) e no workflow [`.github/workflows/quality.yml`](./.github/workflows/quality.yml)), mas **não é usada como único critério de aprovação** (`fail_under = 0`). Uma cobertura alta não prova que as regras de negócio ou critérios de aceitação foram verificados; ela atua como indicador diagnóstico para localizar caminhos críticos ainda não exercitados pelos casos `TC-*`.
+
+### Áreas deliberadamente sem cobertura automatizada de código
+
+| Área / Artefato | Motivo de ficar fora da métrica de cobertura | Como é verificada |
+|---|---|---|
+| **`prototipo/` (HTML, CSS e JS estático)** | Protótipo demonstrativo sem bundler/runner JS configurado nesta fase. | Validação técnica em viewport `360 × 640` (`RNF-04`) e sessão com usuário externo (`EVT-24`, `#44`). |
+| **`scripts/db-setup.ps1` e `scripts/restore-demo-data.ps1`** | Scripts operacionais PowerShell voltados à preparação de banco local, fora do escopo do coletor Python (`coverage.py`). | Validação de sintaxe pelo parser PowerShell e execução idempotente contra banco local / `eventfy_demo`. |
+| **`dev/ambiente.py`** | Ponto de entrada diagnóstico mínimo criado na `EVT-01` para testar conexão com o PostgreSQL antes da API principal existir. | Verificação de fumaça (`GET /api/ambiente`) no pipeline de CI (`EVT-10`). |
+| **Caminhos defensivos de falha de infraestrutura** (ex.: disco cheio `OSError` no upload de anexo, queda física de rede durante transação) | Difíceis de simular sem acoplar testes a detalhes internos do sistema operacional ou gerar testes frágeis. | Inspeção de código nas 7 lentes (`CONTRIBUTING.md`) e testes operacionais na implantação (`EVT-35` / `EVT-37`). |
+| **Funcionalidades ainda não implementadas no `main`** | Itens pendentes de implementação ou integração (`EVT-07` frontend conectado à API, `EVT-18`, `EVT-20`). | Passam a ser cobertas automaticamente assim que integradas ao `main` e exercitadas na `EVT-09` (`#29`). |
