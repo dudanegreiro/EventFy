@@ -7,8 +7,10 @@ from fastapi.testclient import TestClient
 
 from conftest import DEMO_PASSWORD, ORGANIZER_EMAIL
 from eventfy_api.config import Settings
+from eventfy_api.main import app
 from eventfy_api.observability import (
     StructuredJsonFormatter,
+    configure_logging,
     normalize_request_id,
     sanitize_text,
 )
@@ -132,3 +134,49 @@ def test_login_logs_never_expose_email_password_or_token(
     assert ORGANIZER_EMAIL not in serialized
     assert DEMO_PASSWORD not in serialized
     assert token not in serialized
+
+
+def test_configure_logging_applies_nivel_log_env_var(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NIVEL_LOG", "WARNING")
+    try:
+        logger = configure_logging()
+        assert logger.level == logging.WARNING
+    finally:
+        monkeypatch.delenv("NIVEL_LOG", raising=False)
+        configure_logging("INFO")
+
+
+def test_unhandled_error_returns_request_id_and_logs_single_critical_alert(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    initial_routes = len(app.router.routes)
+
+    @app.get("/api/_test-unhandled-error")
+    def _boom() -> None:
+        raise RuntimeError("falha simulada")
+
+    try:
+        with caplog.at_level(logging.INFO, logger="eventfy"):
+            with TestClient(app, raise_server_exceptions=False) as raw_client:
+                response = raw_client.get(
+                    "/api/_test-unhandled-error",
+                    headers={"X-Request-ID": "err-req-500"},
+                )
+
+        assert response.status_code == 500
+        assert response.headers["X-Request-ID"] == "err-req-500"
+        assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+
+        formatter = StructuredJsonFormatter()
+        critical_alerts = [
+            json.loads(formatter.format(rec))
+            for rec in caplog.records
+            if rec.levelno == logging.CRITICAL
+        ]
+        assert len(critical_alerts) == 1
+        assert critical_alerts[0]["request_id"] == "err-req-500"
+        assert critical_alerts[0]["alert"] is True
+    finally:
+        del app.router.routes[initial_routes:]

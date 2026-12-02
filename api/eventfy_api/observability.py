@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -88,9 +89,10 @@ class StructuredJsonFormatter(logging.Formatter):
         return json.dumps(payload, ensure_ascii=False)
 
 
-def configure_logging(level_name: str = "INFO") -> logging.Logger:
+def configure_logging(level_name: str | None = None) -> logging.Logger:
     """Configura o logger raiz da aplicacao EventFy de forma idempotente."""
-    level = getattr(logging, level_name.upper(), logging.INFO)
+    raw_level = level_name if level_name is not None else os.getenv("NIVEL_LOG", "INFO")
+    level = getattr(logging, raw_level.strip().upper(), logging.INFO)
     logger = logging.getLogger("eventfy")
     logger.setLevel(level)
     if not any(
@@ -110,14 +112,15 @@ def log_critical_alert(
     message: str,
     error_type: str | None = None,
     error_code: str | None = None,
+    request_id: str | None = None,
 ) -> None:
     """Registra evento critico verificavel com marcador explicito de alerta."""
-    logger.critical(
-        sanitize_text(message),
-        extra={
-            "event": event,
-            "alert": True,
-            "error_type": error_type,
-            "error_code": error_code,
-        },
-    )
+    extra: dict[str, Any] = {
+        "event": event,
+        "alert": True,
+        "error_type": error_type,
+        "error_code": error_code,
+    }
+    if request_id is not None:
+        extra["request_id"] = request_id
+    logger.critical(sanitize_text(message), extra=extra)
