@@ -18,10 +18,11 @@ def run_once(settings: Settings | None = None) -> dict[str, list[int]]:
     with psycopg.connect(settings.url_do_banco, row_factory=dict_row) as connection:
         with connection.transaction():
             locked = connection.execute(
-                "SELECT pg_try_advisory_xact_lock(%s) AS acquired", (JOB_LOCK_ID,)
+                "SELECT pg_try_advisory_xact_lock(%s) AS acquired",
+                (JOB_LOCK_ID,),
             ).fetchone()["acquired"]
             if not locked:
-                logger.info("Job ignorado: outra instância mantém o lock.")
+                logger.info("Job ignorado: outra instancia mantem o lock.")
                 return {"reservas_expiradas": [], "reservas_finalizadas": []}
 
             from eventfy_api.main import _expire_overdue_reservations
@@ -75,14 +76,16 @@ def run_once(settings: Settings | None = None) -> dict[str, list[int]]:
         "reservas_expiradas": expired,
         "reservas_finalizadas": completed_ids,
     }
-    logger.info("Job concluído: %s", result)
+    logger.info("Job concluido: %s", result)
     return result
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--once", action="store_true", help="Executa uma única varredura"
+        "--once",
+        action="store_true",
+        help="Executa uma unica varredura",
     )
     parser.add_argument("--interval-seconds", type=int, default=60)
     args = parser.parse_args()
@@ -90,13 +93,14 @@ def main() -> None:
         parser.error("--interval-seconds deve ser positivo")
 
     logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     while True:
         try:
             run_once()
         except Exception:
-            logger.exception("Falha no job de manutenção de reservas.")
+            logger.exception("Falha no job de manutencao de reservas.")
             if args.once:
                 raise
         if args.once:

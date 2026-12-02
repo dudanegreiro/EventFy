@@ -967,7 +967,10 @@ def test_cancellation_after_event_start_is_rejected(
 def test_scheduled_job_returns_empty_when_advisory_lock_is_busy(
     test_settings: Settings,
 ) -> None:
-    with psycopg.connect(test_settings.url_do_banco) as holder:
+    with psycopg.connect(
+        test_settings.url_do_banco,
+        row_factory=dict_row,
+    ) as holder:
         acquired = holder.execute(
             "SELECT pg_try_advisory_xact_lock(%s) AS acquired",
             (JOB_LOCK_ID,),
@@ -1030,7 +1033,8 @@ def test_scheduled_job_finalizes_confirmed_reservation_once(
         connection.execute(
             """
             UPDATE public.reserva
-            SET data_fim = now() - interval '1 hour',
+            SET data_inicio = now() - interval '2 hours',
+                data_fim = now() - interval '1 hour',
                 atualizado_em = now()
             WHERE id_reserva = %s
             """,
