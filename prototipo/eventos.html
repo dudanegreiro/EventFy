@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EventFy — Meus eventos</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header><div class="brand">Event<span>Fy</span></div><a href="catalogo.html">Catálogo</a></header>
+<main class="container narrow">
+  <p class="eyebrow">ORGANIZAÇÃO</p>
+  <h1>Meus eventos</h1>
+  <button class="button" id="new-event" type="button">Cadastrar evento</button>
+  <p class="muted" id="events-loading" role="status">Carregando eventos...</p>
+  <p class="form-error" id="events-error" role="alert" hidden></p>
+  <ul class="history-list" id="events-list"></ul>
+  <p class="empty-state" id="events-empty" role="status" hidden>
+    Você ainda não cadastrou eventos. Use “Cadastrar evento” para começar.
+  </p>
+
+  <form id="event-form" hidden>
+    <h2 id="event-form-title">Novo evento</h2>
+    <p class="form-error" id="event-form-error" role="alert" hidden></p>
+    <label for="event-name">Nome</label>
+    <input id="event-name" name="nome" type="text" maxlength="160" required>
+    <label for="event-start">Início</label>
+    <input id="event-start" name="data_inicio" type="datetime-local" step="1" required>
+    <label for="event-end">Fim</label>
+    <input id="event-end" name="data_fim" type="datetime-local" step="1" required>
+    <label for="event-location">Local</label>
+    <input id="event-location" name="local" type="text" maxlength="200" required>
+    <label for="event-description">Descrição <span class="muted">(opcional)</span></label>
+    <textarea id="event-description" name="descricao"></textarea>
+    <div class="flow-actions">
+      <button class="button" id="event-submit" type="submit">Salvar evento</button>
+      <button class="button secondary" id="event-cancel" type="button">Cancelar</button>
+    </div>
+  </form>
+</main>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/eventos.js"></script>
+</body>
+</html>

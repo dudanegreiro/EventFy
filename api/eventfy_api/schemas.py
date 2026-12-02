@@ -142,10 +142,17 @@ class PeriodModel(BaseModel):
         return self
 
 
-class EventCreate(PeriodModel):
+class EventCreate(BaseModel):
     nome: str = Field(min_length=1, max_length=160)
     descricao: str | None = Field(default=None, max_length=4000)
+    data_inicio: datetime
+    data_fim: datetime
     local: str = Field(min_length=1, max_length=200)
+
+    @field_validator("data_inicio", "data_fim")
+    @classmethod
+    def validate_event_timezone(cls, value: datetime) -> datetime:
+        return require_timezone(value)
 
     @field_validator("nome", "local")
     @classmethod
@@ -154,6 +161,50 @@ class EventCreate(PeriodModel):
         if not normalized:
             raise ValueError("O campo nao pode ficar vazio.")
         return normalized
+
+    @model_validator(mode="after")
+    def validate_event_period(self) -> "EventCreate":
+        if self.data_fim < self.data_inicio:
+            raise ValueError("data_fim deve ser igual ou posterior a data_inicio.")
+        return self
+
+
+class EventUpdate(BaseModel):
+    nome: str | None = Field(default=None, min_length=1, max_length=160)
+    descricao: str | None = Field(default=None, max_length=4000)
+    data_inicio: datetime | None = None
+    data_fim: datetime | None = None
+    local: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @field_validator("data_inicio", "data_fim")
+    @classmethod
+    def validate_event_timezone(cls, value: datetime | None) -> datetime | None:
+        return require_timezone(value) if value is not None else None
+
+    @field_validator("nome", "local")
+    @classmethod
+    def validate_nonblank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("O campo nao pode ficar vazio.")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_patch(self) -> "EventUpdate":
+        if not self.model_fields_set:
+            raise ValueError("Informe ao menos um campo para atualizar.")
+        for field in ("nome", "data_inicio", "data_fim", "local"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} nao pode ser nulo.")
+        if (
+            self.data_inicio is not None
+            and self.data_fim is not None
+            and self.data_fim < self.data_inicio
+        ):
+            raise ValueError("data_fim deve ser igual ou posterior a data_inicio.")
+        return self
 
 
 class ReservationCreate(PeriodModel):

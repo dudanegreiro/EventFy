@@ -25,10 +25,11 @@ As contas de demonstração e a senha local estão em `docs/DATABASE.md`. Para r
 ## Fluxo principal
 
 1. **Entrar** com uma conta de organizador (`entrar.html`). O catálogo é público.
-2. No catálogo, pesquise e filtre por texto, categoria, faixa de preço, localização e período disponível; o servidor faz a busca. A lista tem paginação por **Carregar mais** e as categorias são carregadas de todas as páginas da API.
-3. Abra um serviço e escolha **Solicitar reserva**. Selecione um evento existente ou crie um novo, informe o período (dentro do evento e da disponibilidade do serviço) e envie. A reserva nasce `SOLICITADA`.
-4. Entre como prestador, abra **Solicitações**, inicie a análise e **aprove** ou **recuse**. A recusa exige justificativa de pelo menos 10 caracteres.
-5. Como organizador, abra **Minhas reservas**, entre na reserva `APROVADA` e **confirme a contratação** em até 48 horas. O estado passa a `CONFIRMADA` e a agenda é bloqueada.
+2. Em **Meus eventos**, cadastre eventos e gerencie nome, descrição, período e local. Reservas ativas permitem alterações descritivas, mas bloqueiam mudanças de período/local e a exclusão.
+3. No catálogo, pesquise e filtre por texto, categoria, faixa de preço, localização e período disponível; o servidor faz a busca. A lista tem paginação por **Carregar mais** e as categorias são carregadas de todas as páginas da API.
+4. Abra um serviço e escolha **Solicitar reserva**. Selecione um evento existente ou crie um novo, informe o período (dentro do evento e da disponibilidade do serviço) e envie. A reserva nasce `SOLICITADA`.
+5. Entre como prestador, abra **Solicitações**, inicie a análise e **aprove** ou **recuse**. A recusa exige justificativa de pelo menos 10 caracteres.
+6. Como organizador, abra **Minhas reservas**, entre na reserva `APROVADA` e **confirme a contratação** em até 48 horas. O estado passa a `CONFIRMADA` e a agenda é bloqueada.
 
 ## Histórico, estados e cancelamento
 
