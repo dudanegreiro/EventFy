@@ -14,6 +14,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 
 ### Adicionado
 - EVT-14 (#34) — Cadastro, listagem, edição e desativação de eventos pelo organizador, com proteção de reservas ativas e migração V8 que permite evento com início igual ao fim.
+- EVT-41 (#61) — Política versionada do prazo contratual: contratos existentes permanecem em 45 dias (`pma-45d-v1`) e novos contratos usam 60 dias (`pma-60d-v2`) desde o corte de 02/12/2026, sem alterar o SLA operacional de 48 horas.
 - EVT-28 (#48) — Política de proteção de segredos, evidência de auditoria do histórico Git e plano de resposta a vazamento em `docs/SEGURANCA-SEGREDOS.md`, além da verificação automatizada `.github/workflows/secrets-check.yml`.
 - EVT-42 (#62) — Refatoração do módulo de anexos (`api/eventfy_api/attachments.py`) extraído de `api/eventfy_api/main.py` sem alteração de contrato externo, protegido pela suíte de testes e coberto em `tests/test_attachments.py`.
 - EVT-37 (#57) — Health check em `/api/health` retornando situação, versão (`VERSAO_APP`), ambiente e conectividade real com o PostgreSQL (`200`/`503`), cabeçalho `X-Request-ID` e logs JSON estruturados sem dados pessoais com alertas verificáveis para erros críticos (`api/eventfy_api/observability.py` e `tests/test_observability.py`).

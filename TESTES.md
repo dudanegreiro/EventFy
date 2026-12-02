@@ -142,6 +142,7 @@ Os casos abaixo não foram incluídos nesta versão por limite de escopo e prazo
 - **Autorização:** usuário inativo, escopo do administrador sobre reservas alheias e adulteração do papel no token.
 - **Estados:** cancelamento sem justificativa, demais transições T01 a T13 isoladas e rotina de finalização (T12).
 - **Anexos:** conteúdo incompatível com a extensão declarada, remoção lógica e acesso por organizadores.
+- **Prazo contratual:** limites antes e no instante do corte entre `pma-45d-v1` (45 dias) e `pma-60d-v2` (60 dias), preservando contratos existentes e mantendo o SLA operacional de 48 horas.
 - **Fora do escopo do sistema:** pagamento online e sugestão de nova data (HU-11 e HU-14).
 
 ## 5. Dúvidas em aberto

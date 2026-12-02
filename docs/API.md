@@ -2,6 +2,8 @@
 
 A API do fluxo principal usa FastAPI, Psycopg 3 e PostgreSQL 17. O contrato OpenAPI e a interface Swagger ficam em `/openapi.json` e `/docs` quando o servidor esta em execucao.
 
+Cada reserva congela uma política de prazo contratual no momento da criação. Contratos criados antes de `2026-12-02T00:00:00Z` usam `pma-45d-v1` com 45 dias; contratos no corte ou posteriores usam `pma-60d-v2` com 60 dias. A resposta da reserva expõe `prazo_contratual_dias` e `prazo_contratual_politica`. Essa evolução não altera o SLA operacional de expiração por falta de resposta, que permanece em 48 horas.
+
 ## Executar localmente
 
 1. Prepare o PostgreSQL e aplique as migracoes conforme [`DATABASE.md`](./DATABASE.md).

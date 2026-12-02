@@ -1322,6 +1322,48 @@ def test_overlapping_active_reservation_returns_conflict(
     assert second.json()["error"]["code"] == "SCHEDULE_CONFLICT"
 
 
+def test_new_reservation_uses_current_contract_policy(
+    client: TestClient,
+    service_availability: None,
+) -> None:
+    organizer_token = access_token(client, ORGANIZER_EMAIL)
+    event = create_event(client, organizer_token, "Prazo contratual", day=11)
+
+    created = client.post(
+        "/api/reservas",
+        headers={"Authorization": f"Bearer {organizer_token}"},
+        json={
+            "id_evento": event["id_evento"],
+            "id_servico": 1001,
+            "data_inicio": "2030-06-11T18:00:00Z",
+            "data_fim": "2030-06-11T21:00:00Z",
+        },
+    )
+
+    assert created.status_code == 201, created.text
+    assert created.json()["prazo_contratual_dias"] == 60
+    assert created.json()["prazo_contratual_politica"] == "pma-60d-v2"
+
+
+def test_existing_seed_reservation_keeps_legacy_contract_policy(
+    test_settings: Settings,
+) -> None:
+    with psycopg.connect(
+        test_settings.url_do_banco,
+        row_factory=dict_row,
+    ) as connection:
+        reservation = connection.execute(
+            """
+            SELECT prazo_contratual_dias, prazo_contratual_politica
+            FROM public.reserva
+            WHERE id_reserva = 1001
+            """
+        ).fetchone()
+
+    assert reservation["prazo_contratual_dias"] == 45
+    assert reservation["prazo_contratual_politica"] == "pma-45d-v1"
+
+
 def test_rejection_requires_a_meaningful_reason_and_accepts_a_valid_reason(
     client: TestClient,
     service_availability: None,

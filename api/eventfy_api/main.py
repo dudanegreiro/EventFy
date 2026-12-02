@@ -28,6 +28,7 @@ from eventfy_api.domain import (
     can_cancel_reservation,
     can_transition,
     cancellation_window_is_open,
+    contract_term_policy,
     reservation_expiration_due,
     service_period_is_available,
 )
@@ -1319,7 +1320,9 @@ def _reservation_for_user(
         """
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
-               r.motivo_recusa, r.criado_em, e.id_organizador,
+               r.motivo_recusa, r.criado_em,
+               r.prazo_contratual_dias, r.prazo_contratual_politica,
+               e.id_organizador,
                e.data_inicio AS evento_data_inicio, s.id_prestador
         FROM public.reserva AS r
         JOIN public.evento AS e ON e.id_evento = r.id_evento
@@ -1591,15 +1594,22 @@ def create_reservation(
         )
 
     try:
+        contract_created_at = datetime.now(timezone.utc)
+        contract_policy, contract_days = contract_term_policy(contract_created_at)
         reservation = connection.execute(
             """
             INSERT INTO public.reserva (
                 id_evento, id_servico, id_solicitante, status,
-                data_inicio, data_fim, observacao
+                data_inicio, data_fim, observacao, criado_em,
+                prazo_contratual_dias, prazo_contratual_politica
             )
-            VALUES (%s, %s, %s, 'SOLICITADA', %s, %s, %s)
+            VALUES (
+                %s, %s, %s, 'SOLICITADA', %s, %s, %s, %s, %s,
+                %s
+            )
             RETURNING id_reserva, id_evento, id_servico, id_solicitante,
-                      status, data_inicio, data_fim, observacao, criado_em
+                      status, data_inicio, data_fim, observacao, criado_em,
+                      prazo_contratual_dias, prazo_contratual_politica
             """,
             (
                 request.id_evento,
@@ -1608,6 +1618,9 @@ def create_reservation(
                 request.data_inicio,
                 request.data_fim,
                 request.observacao,
+                contract_created_at,
+                contract_days,
+                contract_policy,
             ),
         ).fetchone()
     except ExclusionViolation:
@@ -1652,7 +1665,8 @@ def list_reservations(
         f"""
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
-               r.motivo_recusa, r.criado_em
+               r.motivo_recusa, r.criado_em,
+               r.prazo_contratual_dias, r.prazo_contratual_politica
         FROM public.reserva AS r
         JOIN public.servico AS s ON s.id_servico = r.id_servico
         WHERE r.ativo AND {predicate}
