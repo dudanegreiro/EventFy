@@ -13,18 +13,35 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 > Rascunho de release; nenhuma tag é criada por esta alteração.
 
 ### Adicionado
+- EVT-28 (#48) — Política de proteção de segredos, evidência de auditoria do histórico Git e plano de resposta a vazamento em `docs/SEGURANCA-SEGREDOS.md`, além da verificação automatizada `.github/workflows/secrets-check.yml`.
+- EVT-42 (#62) — Refatoração do módulo de anexos (`api/eventfy_api/attachments.py`) extraído de `api/eventfy_api/main.py` sem alteração de contrato externo, protegido pela suíte de testes e coberto em `tests/test_attachments.py`.
+- EVT-37 (#57) — Health check em `/api/health` retornando situação, versão (`VERSAO_APP`), ambiente e conectividade real com o PostgreSQL (`200`/`503`), cabeçalho `X-Request-ID` e logs JSON estruturados sem dados pessoais com alertas verificáveis para erros críticos (`api/eventfy_api/observability.py` e `tests/test_observability.py`).
+- EVT-34 (#54) — Escolha da plataforma de implantação PaaS (Render), matriz comparativa de alternativas descartadas, cobertura de banco/storage/jobs/variáveis, URLs e `ADR-05` registrados em `docs/PLATAFORMA-IMPLANTACAO.md` e `ARQUITETURA.md`.
+- EVT-33 (#53) — Definição dos ambientes de desenvolvimento, homologação e produção, paridade de código/dados sintéticos e matriz de variáveis por ambiente em `docs/AMBIENTES.md`.
+- EVT-27 (#47) — Configuração de formatador, linter (`ruff`), build reproduzível e relatório de cobertura (`pytest-cov`) em `pyproject.toml`, `scripts/check.ps1` e `.github/workflows/quality.yml`, com justificativa de áreas sem cobertura em `TESTES.md` e comandos no `README.md`.
 - EVT-07 (#27) — Login, catálogo paginado, criação de eventos, solicitação, lista e análise de reservas pela interface integrada à API.
 - EVT-10 (#30) — Pipeline de integração contínua (`.github/workflows/ci.yml`) com PostgreSQL 17, runner multiplataforma de migrações (`scripts/db_setup.py`) e especificação do check obrigatório `ci` para proteção da branch `main` em `CONTRIBUTING.md`.
+- EVT-90 (#90) — Cadastro duplicado retorna `409 EMAIL_ALREADY_REGISTERED` com mensagem clara para e-mails iguais após normalização de caixa e espaços, coberto por teste de integração.
+- EVT-25 (#45) — Testes unitários sem banco para disponibilidade, transições, cancelamento, limites do SLA de 48 horas e política de avaliação; regras puras compartilhadas pela API.
+- EVT-89 (#89) — Bloqueio temporário persistente após cinco falhas consecutivas de login por e-mail, com resposta `429`, `Retry-After` e limpeza do contador após autenticação bem-sucedida.
 - EVT-23 (#43) — `TESTES.md` com a estratégia de testes em quatro níveis, 31 casos nas seis áreas críticas (agenda, autenticação, autorização, estados, anexos e auditoria), omissões deliberadas e dúvidas em aberto.
 - #91 — Testes de valor limite da senha no cadastro (12 caracteres, 72 bytes, senhas com acento e último byte considerado no login), em `tests/test_password_limits.py`, com os casos TC-AUT-06 a TC-AUT-10 em `TESTES.md`; `docs/API.md` passa a informar que o mínimo conta caracteres e o máximo conta bytes.
+- EVT-09 (#29) — Testes de acesso ao histórico da reserva (`tests/test_historico_acesso.py`, casos TC-AUZ-04 e TC-AUD-02): outro organizador, outro prestador e o administrador recebem 403; o titular e o prestador do serviço veem o histórico em ordem cronológica, com estado, data e responsável; o banco rejeita `UPDATE` e a API não tem rota para alterar ou apagar registros. Completa os critérios da EVT-17 (#37).
 - EVT-24 (#44) — Roteiro de validação externa com tarefas neutras, registro de observações, rastreabilidade, retorno ao backlog e testes automatizados da estrutura documental.
 - EVT-08 (#28) — Script para restaurar fixtures isoladas e roteiro rastreável da review parcial, com baseline anotada e plano de falha.
+- EVT-29 (#49) — Auditoria de dependências: inventário das 36 dependências (10 diretas e 26 transitivas), fluxo de auditoria proposto em `docs/ci/dependency-audit.yml` (`pip-audit --strict` em pull requests, no `main` e toda semana; a ativação em `.github/workflows/` depende de uma permissão do token), plano de resposta a vulnerabilidades e política de atualização em `docs/SEGURANCA-DEPENDENCIAS.md`; `pytest` atualizado para `>=9.0.3,<10` por causa da PYSEC-2026-1845.
 - EVT-01 (#21) — Quatro vistas arquiteturais, decisões de banco, anexos e autenticação e ambiente local com verificação da conexão ao PostgreSQL.
 - Esquema PostgreSQL 17, migrações versionadas, dados fictícios e script PowerShell para preparar o banco local.
-- EVT-18 (#38) — Avaliação única da reserva finalizada pelo organizador titular, com nota inteira de 1 a 5 e sem comentário (`/api/reservas/{id}/avaliacao`), e tela `avaliar.html`.
+- EVT-46 (#66) — Matriz de escopo entregue em `docs/MATRIZ-ESCOPO.md`, com status e evidência de cada HU, RF, RNF, RE e RN.
+- EVT-09 (#29) — Testes de concorrência na agenda (`tests/test_agenda_concorrente.py`, caso TC-AGD-04): duas e seis solicitações simultâneas ao mesmo período criam exatamente uma reserva e as demais recebem 409 `SCHEDULE_CONFLICT`; períodos adjacentes simultâneos são ambos criados.
 - Documentação de configuração e acesso ao banco pelo pgAdmin em `docs/DATABASE.md`.
+- EVT-43 (#63) — Medição do pagamento das dívidas técnicas em `ITERACOES.md`: linha do tempo da #91 (cerca de 29 min de esforço medido, nenhum retrabalho e lead time de 4 d 18 h 45 min), tempos de #89 e #90 (lead time de cerca de 7 d 8 h, um pedido de mudança na #90), situação de #92 e #93 e limitações da estimativa em pontos.
+- EVT-45 (#65) — Roteiro da review final em `docs/ROTEIRO-REVIEW-FINAL.md`, com health check como primeiro passo, dados fictícios, itens simulados declarados e plano de falha com segunda máquina.
 - API REST do fluxo principal com FastAPI, Psycopg 3, autenticação Bearer, catálogo, eventos, reservas e histórico auditável.
+- EVT-39 (#59) — Manual de operação para terceiros (`docs/OPERACAO.md`): instalação, início, verificação em três níveis, parada, backup e restauração segura, atualização e retorno, incidentes, contatos e encerramento seguro, ensaiado em um clone limpo. A validação por uma pessoa de fora e as partes de implantação em plataforma ficam pendentes.
+- EVT-18 (#38) — Avaliação única da reserva finalizada pelo organizador titular, com nota inteira de 1 a 5 e sem comentário (`/api/reservas/{id}/avaliacao`), e tela `avaliar.html`.
 - Cadastro de organizadores e prestadores, hash bcrypt de senhas e sessões JWT revogáveis com autorização por papel e titularidade.
+- EVT-47 (#67) — Retrospectiva do processo em `ITERACOES.md`: registro das Iterações 2, 3 e 4 (parcial), tabela de evidências por iteração, comparação com o `PROCESSO.md`, aderência e eficácia, velocidade e imprevistos, e quatro decisões propostas com dono e forma de conferir.
 - Catálogo de serviços com filtros, gerenciamento do prestador, disponibilidade e anexos validados.
 - Cancelamento justificado, expiração de reservas em 48 horas, liberação vinculada de agenda e proteção transacional contra confirmações concorrentes.
 - Contrato da API e testes de integração PostgreSQL em `docs/API.md` e `tests/`.
@@ -32,17 +49,22 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - Fluxo navegável do protótipo para solicitação, análise, aprovação, recusa, confirmação, histórico e cancelamento justificado.
 - `ITERACOES.md` com o replanejamento até 03/12, o plano da Iteração 2 e a retrospectiva da Iteração 1, com a fonte de cada dado (EVT-11, #31, parcial).
 
+### Review parcial e operação da baseline
+- `review-parcial-evt08` permanece identificada como a baseline anterior à PR [#94](https://github.com/dudanegreiro/EventFy/pull/94), baseada em `dev/ambiente.py`, no protótipo e nas migrações V1/V2.
+- A baseline pós-PR #94 deverá ser identificada por uma nova tag, como `review-parcial-evt08-v2`, somente depois do merge e da demonstração do commit correspondente.
+- Após a integração das migrações V3–V5, a restauração de dados demo deverá usar `scripts/restore-demo-data.ps1`, incluindo `public.sessao_autenticacao` no conjunto de tabelas dependentes e recompondo o vínculo `id_reserva` exigido pela V5. A execução isolada da V2 não é um procedimento válido para essa baseline.
+
 ### Alterado
 - EVT-12 (#32) - README, guia de entrega, changelog e conferencia cruzada atualizados com pre-requisitos, instalacao, migracao, testes, execucao, operacao, variaveis sem segredos e limites da baseline pos-PR94.
 - README e documentação do projeto para registrar a escolha do PostgreSQL no escopo da issue #22.
-- README, arquivo de ambiente e documentação para registrar a API FastAPI e seus comandos locais.
-- README, guia de entrega, changelog e conferência cruzada atualizados para documentar pré-requisitos, instalação, migração, testes, execução, operação e limites da baseline implementada.
-- EVT-22 (#42) — Registro da inspeção formal dos requisitos, com papéis, achados classificados, retrabalho, recheck e rastreabilidade.
+- README e changelog alinhados às duas baselines da review parcial e ao procedimento de restauração compatível com a pilha de migrações V1–V5 da PR #94.
 - Documentação institucional, tema e papéis da equipe; arquivos de ambiente e instruções de Git.
 - Guia de navegação do protótipo e documentação das limitações da demonstração estática.
+- EVT-39 (#59) — Manual de operação (`docs/OPERACAO.md`) atualizado com o health check que consulta o banco (`200`/`503`), as variáveis `AMBIENTE`, `VERSAO_APP` e `NIVEL_LOG`, os logs JSON com `X-Request-ID` e alertas, o bloqueio de login e como liberar uma conta, a migração V7 e os ambientes e a plataforma já definidos.
+- Cabeçalho do protótipo organizado em duas linhas em telas de até 520 px: marca e sessão na primeira, links de navegação na segunda (RNF-04).
 
 ### Preparação da versão
-- A próxima versão e a referência futura a `v0.1.0` devem ser confirmadas pela equipe antes da publicação: este changelog já registra `0.1.0` e `0.2.0`. A seção permanece `Unreleased` até essa decisão.
+- A próxima versão e a tag pós-PR #94 devem ser confirmadas pela equipe antes da publicação. A seção permanece `Unreleased` até essa decisão.
 
 ---
 
