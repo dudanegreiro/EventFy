@@ -79,9 +79,13 @@ def test_owner_rates_a_finalized_reservation_only_once(
 ) -> None:
     organizer = access_token(client, ORGANIZER_EMAIL)
     provider = access_token(client, PROVIDER_EMAIL)
-    reservation_id = reservation_in_status(client, test_settings, organizer, 11, "FINALIZADA")
+    reservation_id = reservation_in_status(
+        client, test_settings, organizer, 11, "FINALIZADA"
+    )
     assert (
-        client.get(f"/api/reservas/{reservation_id}/avaliacao", headers=auth(organizer)).status_code
+        client.get(
+            f"/api/reservas/{reservation_id}/avaliacao", headers=auth(organizer)
+        ).status_code
         == 404
     )
 
@@ -95,7 +99,9 @@ def test_owner_rates_a_finalized_reservation_only_once(
     assert ratings_of(test_settings, reservation_id) == [5]
     # As duas partes da reserva podem consultar a nota registrada.
     for token in (organizer, provider):
-        shown = client.get(f"/api/reservas/{reservation_id}/avaliacao", headers=auth(token))
+        shown = client.get(
+            f"/api/reservas/{reservation_id}/avaliacao", headers=auth(token)
+        )
         assert shown.status_code == 200
         assert shown.json()["nota"] == 5
 
@@ -105,7 +111,9 @@ def test_rating_accepts_the_limits_of_the_scale(
     client: TestClient, service_availability: None, test_settings: Settings, nota: int
 ) -> None:
     organizer = access_token(client, ORGANIZER_EMAIL)
-    reservation_id = reservation_in_status(client, test_settings, organizer, 12, "FINALIZADA")
+    reservation_id = reservation_in_status(
+        client, test_settings, organizer, 12, "FINALIZADA"
+    )
 
     response = rate(client, organizer, reservation_id, {"nota": nota})
 
@@ -127,13 +135,26 @@ def test_rating_accepts_the_limits_of_the_scale(
         {},
         {"nota": 4, "comentario": "Ótimo serviço."},
     ],
-    ids=["zero", "seis", "negativa", "fracao", "decimal", "texto", "booleano", "nula", "ausente", "comentario"],
+    ids=[
+        "zero",
+        "seis",
+        "negativa",
+        "fracao",
+        "decimal",
+        "texto",
+        "booleano",
+        "nula",
+        "ausente",
+        "comentario",
+    ],
 )
 def test_invalid_rating_is_rejected_and_not_saved(
     client: TestClient, service_availability: None, test_settings: Settings, body: dict
 ) -> None:
     organizer = access_token(client, ORGANIZER_EMAIL)
-    reservation_id = reservation_in_status(client, test_settings, organizer, 13, "FINALIZADA")
+    reservation_id = reservation_in_status(
+        client, test_settings, organizer, 13, "FINALIZADA"
+    )
 
     response = rate(client, organizer, reservation_id, body)
 
@@ -141,7 +162,9 @@ def test_invalid_rating_is_rejected_and_not_saved(
     assert ratings_of(test_settings, reservation_id) == []
 
 
-@pytest.mark.parametrize("status", ["SOLICITADA", "APROVADA", "CONFIRMADA", "CANCELADA"])
+@pytest.mark.parametrize(
+    "status", ["SOLICITADA", "APROVADA", "CONFIRMADA", "CANCELADA"]
+)
 def test_only_finalized_reservations_can_be_rated(
     client: TestClient, service_availability: None, test_settings: Settings, status: str
 ) -> None:
@@ -159,16 +182,23 @@ def test_only_the_owner_organizer_can_rate(
     client: TestClient, service_availability: None, test_settings: Settings
 ) -> None:
     organizer = access_token(client, ORGANIZER_EMAIL)
-    reservation_id = reservation_in_status(client, test_settings, organizer, 15, "FINALIZADA")
+    reservation_id = reservation_in_status(
+        client, test_settings, organizer, 15, "FINALIZADA"
+    )
     email = f"organizador.{uuid4().hex}@example.test"
     registered = client.post(
         "/api/auth/register",
-        json={"nome": "Outro Organizador", "email": email, "senha": PASSWORD, "tipo_usuario": "ORGANIZADOR"},
+        json={
+            "nome": "Outro Organizador",
+            "email": email,
+            "senha": PASSWORD,
+            "tipo_usuario": "ORGANIZADOR",
+        },
     )
     assert registered.status_code == 201, registered.text
-    other_organizer = client.post("/api/auth/login", json={"email": email, "senha": PASSWORD}).json()[
-        "access_token"
-    ]
+    other_organizer = client.post(
+        "/api/auth/login", json={"email": email, "senha": PASSWORD}
+    ).json()["access_token"]
 
     for token in (
         access_token(client, PROVIDER_EMAIL),
@@ -177,9 +207,16 @@ def test_only_the_owner_organizer_can_rate(
     ):
         denied = rate(client, token, reservation_id, {"nota": 1})
         assert denied.status_code == 403, denied.text
-    assert client.post(f"/api/reservas/{reservation_id}/avaliacao", json={"nota": 1}).status_code == 401
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/avaliacao", json={"nota": 1}
+        ).status_code
+        == 401
+    )
     assert ratings_of(test_settings, reservation_id) == []
     assert (
-        client.get(f"/api/reservas/{reservation_id}/avaliacao", headers=auth(other_organizer)).status_code
+        client.get(
+            f"/api/reservas/{reservation_id}/avaliacao", headers=auth(other_organizer)
+        ).status_code
         == 403
     )

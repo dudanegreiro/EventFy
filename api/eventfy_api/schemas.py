@@ -281,6 +281,7 @@ class ReservationHistoryEntry(BaseModel):
     autor_nome: str
     autor_perfil: str | None
 
+
 class RatingCreate(BaseModel):
     """Nota da avaliacao: inteiro de 1 a 5, sem comentario (RF17, RN12, DP05)."""
 
