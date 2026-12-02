@@ -21,7 +21,7 @@ Para desenvolvimento local, a API aceita chamadas do frontend servido em `localh
 
 ## Autenticacao e erros
 
-`POST /api/auth/register` recebe `nome`, `email`, `senha` (12 a 72 bytes em UTF-8) e `tipo_usuario` (`ORGANIZADOR` ou `PRESTADOR`). O papel `ADMINISTRADOR` nao pode ser escolhido no cadastro publico. Senhas sao armazenadas como hashes bcrypt com fator 12 usando `pgcrypto`.
+`POST /api/auth/register` recebe `nome`, `email`, `senha` (mínimo de 12 caracteres e máximo de 72 bytes em UTF-8) e `tipo_usuario` (`ORGANIZADOR` ou `PRESTADOR`). O papel `ADMINISTRADOR` nao pode ser escolhido no cadastro publico. Senhas sao armazenadas como hashes bcrypt com fator 12 usando `pgcrypto`.
 
 `POST /api/auth/login` recebe `email` e `senha` em JSON. A resposta contem um token Bearer JWT com validade de 30 minutos. Cada requisicao protegida deve enviar `Authorization: Bearer <token>`. O usuario e o papel sao consultados novamente no banco; contas inativas nao autenticam. Cada token esta associado a uma sessao persistida, permitindo invalidacao imediata.
 

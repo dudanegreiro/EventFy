@@ -18,14 +18,14 @@ Pré-requisito: o banco preparado e a API configurada conforme [`docs/DATABASE.m
    .\.venv\Scripts\python.exe -m http.server 5500 --bind 127.0.0.1 --directory prototipo
    ```
 
-3. Abra <http://127.0.0.1:5500/>. Para usar outra API, defina `window.EVENTFY_API_URL` antes de carregar `js/api.js`.
+3. Abra <http://127.0.0.1:5500/>. Para usar outra API, defina `window.EVENTFY_API_URL` antes de carregar `js/api.js`. Não abra `index.html` diretamente: a origem `file://` não permite as chamadas à API.
 
 As contas de demonstração e a senha local estão em `docs/DATABASE.md`. Para recarregar a página depois de alterar um arquivo, use `Ctrl+F5`: o navegador pode guardar cópias antigas dos scripts.
 
 ## Fluxo principal
 
 1. **Entrar** com uma conta de organizador (`entrar.html`). O catálogo é público.
-2. No catálogo, pesquise e filtre por texto, categoria, faixa de preço, localização e período disponível; o servidor faz a busca.
+2. No catálogo, pesquise e filtre por texto, categoria, faixa de preço, localização e período disponível; o servidor faz a busca. A lista tem paginação por **Carregar mais** e as categorias são carregadas de todas as páginas da API.
 3. Abra um serviço e escolha **Solicitar reserva**. Selecione um evento existente ou crie um novo, informe o período (dentro do evento e da disponibilidade do serviço) e envie. A reserva nasce `SOLICITADA`.
 4. Entre como prestador, abra **Solicitações**, inicie a análise e **aprove** ou **recuse**. A recusa exige justificativa de pelo menos 10 caracteres.
 5. Como organizador, abra **Minhas reservas**, entre na reserva `APROVADA` e **confirme a contratação** em até 48 horas. O estado passa a `CONFIRMADA` e a agenda é bloqueada.

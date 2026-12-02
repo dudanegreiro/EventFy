@@ -1,4 +1,3 @@
-
 'use strict';
 
 /*
@@ -8,75 +7,38 @@
  * servidor, que faz a busca; a página só valida o formato do que foi digitado
  * e mostra o resultado, os estados de carregamento, de lista vazia e de erro.
  */
-
 (function () {
   const api = window.EventFyApi;
-
-  const dateTime = new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short'
-  });
-
+  const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   const ICONS = [
-    ['som', '🔊'],
-    ['ilumin', '💡'],
-    ['espaco', '🏛️'],
-    ['equipe', '👥'],
-    ['aliment', '🍽️'],
-    ['buffet', '🍽️']
+    ['som', '🔊'], ['ilumin', '🔊'], ['espaco', '🏛️'],
+    ['equipe', '👥'], ['aliment', '🍽️'], ['buffet', '🍽️']
   ];
-
   const SEARCH_DELAY_MS = 300;
+  const PAGE_SIZE = 100;
 
   function byId(id) {
     return document.getElementById(id);
   }
 
   function normalize(text) {
-    return String(text || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
+    return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   }
 
   function iconFor(category) {
     const key = normalize(category);
     const match = ICONS.find(([word]) => key.includes(word));
-
     return match ? match[1] : '🎉';
   }
 
   function formatPrice(value) {
     const number = Number(value);
-
-    if (value === null || value === undefined || value === ''
-        || !Number.isFinite(number)) {
-      return 'Preço a consultar';
-    }
-
-    const hasCents = !Number.isInteger(number);
-
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      minimumFractionDigits: hasCents ? 2 : 0,
-      maximumFractionDigits: 2
-    }).format(number);
+    return Number.isFinite(number) ? currency.format(number) : 'Preço a consultar';
   }
 
   function formatPeriod(period) {
-    if (!period || !period.data_inicio || !period.data_fim) {
-      return 'Período não informado';
-    }
-
-    const start = new Date(period.data_inicio);
-    const end = new Date(period.data_fim);
-
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      return 'Período inválido';
-    }
-
-    return `${dateTime.format(start)} a ${dateTime.format(end)}`;
+    return `${dateTime.format(new Date(period.data_inicio))} a ${dateTime.format(new Date(period.data_fim))}`;
   }
 
   /* ---------- Catálogo ---------- */
@@ -85,7 +47,6 @@
     const card = document.createElement('article');
     card.className = 'card';
 
-    // Imagem/ícone
     const thumb = document.createElement('div');
     thumb.className = 'thumb';
     thumb.textContent = iconFor(service.categoria);
@@ -94,36 +55,28 @@
     const body = document.createElement('div');
     body.className = 'card-body';
 
-    // Categoria
     const pill = document.createElement('span');
     pill.className = 'pill';
-    pill.textContent = service.categoria || 'Sem categoria';
+    pill.textContent = service.categoria;
     body.appendChild(pill);
 
-    // Nome
     const title = document.createElement('h2');
-    title.textContent = service.nome || 'Serviço sem nome';
+    title.textContent = service.nome;
     body.appendChild(title);
 
-    // Descrição
     const description = document.createElement('p');
-    description.textContent =
-      service.descricao || 'Sem descrição informada.';
+    description.textContent = service.descricao || 'Sem descrição informada.';
     body.appendChild(description);
 
-    // Localização
     const place = document.createElement('p');
     place.className = 'muted';
-    place.textContent =
-      service.localizacao || 'Local não informado';
+    place.textContent = service.localizacao || 'Local não informado';
     body.appendChild(place);
 
-    // Preço
     const price = document.createElement('strong');
     price.textContent = `${formatPrice(service.preco)} / evento`;
     body.appendChild(price);
 
-    // Link para detalhes
     const link = document.createElement('a');
     link.className = 'button small';
     link.href = `servico.html?servico=${encodeURIComponent(service.id_servico)}`;
@@ -131,404 +84,214 @@
     body.appendChild(link);
 
     card.appendChild(body);
-
     return card;
   }
 
-  /*
-   * Lê os campos de filtro.
-   * Retorna { query } ou { error } com a mensagem de validação.
-   */
-
+  /* Lê os campos de filtro; devolve { query } ou { error } com a mensagem de validação. */
   function readFilters() {
-    const text = id => {
-      const element = byId(id);
-      return element ? element.value.trim() : '';
-    };
-
-    const minValue = text('price-min');
-    const maxValue = text('price-max');
-
-    const minPrice = minValue === '' ? null : Number(minValue);
-    const maxPrice = maxValue === '' ? null : Number(maxValue);
-
+    const text = id => byId(id).value.trim();
+    const minPrice = text('price-min') === '' ? null : Number(text('price-min'));
+    const maxPrice = text('price-max') === '' ? null : Number(text('price-max'));
     const start = text('date-start');
     const end = text('date-end');
 
-    // Validação dos preços
-    if (
-      (minPrice !== null &&
-        (!Number.isFinite(minPrice) || minPrice < 0)) ||
-      (maxPrice !== null &&
-        (!Number.isFinite(maxPrice) || maxPrice < 0)) ||
-      (minPrice !== null &&
-        maxPrice !== null &&
-        maxPrice < minPrice)
-    ) {
-      return {
-        error: 'Informe uma faixa de preço válida.'
-      };
+    if ((minPrice !== null && (!Number.isFinite(minPrice) || minPrice < 0))
+        || (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice < 0))
+        || (minPrice !== null && maxPrice !== null && maxPrice < minPrice)) {
+      return { error: 'Informe uma faixa de preço válida.' };
     }
-
-    // Validação das datas
-    if ((start && !end) || (!start && end)) {
-      return {
-        error: 'Informe um período de disponibilidade válido.'
-      };
+    if ((start && !end) || (!start && end) || (start && end && end < start)) {
+      return { error: 'Informe um período de disponibilidade válido.' };
     }
-
-    if (start && end) {
-      const startDate = new Date(`${start}T00:00:00`);
-      const endDate = new Date(`${end}T00:00:00`);
-
-      if (
-        Number.isNaN(startDate.getTime()) ||
-        Number.isNaN(endDate.getTime()) ||
-        end < start
-      ) {
-        return {
-          error: 'Informe um período de disponibilidade válido.'
-        };
-      }
-    }
-
-    const categoryElement = byId('category');
 
     const query = {
       termo: text('search'),
-      categoria: categoryElement ? categoryElement.value : '',
+      categoria: byId('category').value,
       preco_minimo: minPrice,
       preco_maximo: maxPrice,
       localizacao: text('location'),
-      limit: 100
+      limit: PAGE_SIZE
     };
-
     if (start && end) {
-      // O servidor exige data e hora com fuso.
-      // O período considera o dia inteiro no horário local.
-      query.data_inicio =
-        new Date(`${start}T00:00:00`).toISOString();
-
-      query.data_fim =
-        new Date(`${end}T23:59:59.999`).toISOString();
+      // O servidor exige data e hora com fuso; o dia inteiro, no horário local.
+      query.data_inicio = new Date(`${start}T00:00:00`).toISOString();
+      query.data_fim = new Date(`${end}T23:59:59`).toISOString();
     }
-
     return { query };
   }
 
   function initializeCatalog() {
     const cards = byId('cards');
-
-    // Se não estiver na página do catálogo, não executa.
     if (!cards) {
       return;
     }
-
     const emptyState = byId('empty-state');
     const filterError = byId('filter-error');
     const catalogError = byId('catalog-error');
     const status = byId('catalog-status');
     const category = byId('category');
-
+    const loadMore = byId('load-more');
     let latestRequest = 0;
-    let timer = null;
+    let currentOffset = 0;
+    let categoryLoadError = '';
 
     function showMessage(element, message) {
-      if (!element) {
-        return;
-      }
-
       element.textContent = message;
       element.hidden = false;
     }
 
-    function hideMessage(element) {
-      if (element) {
-        element.hidden = true;
-      }
-    }
-
-    // Carrega as categorias disponíveis na API.
     async function loadCategories() {
-      if (!category) {
-        return;
-      }
-
       try {
-        const services = await api.apiFetch(
-          '/api/servicos',
-          {
+        const names = new Set();
+        for (let offset = 0; ; offset += PAGE_SIZE) {
+          const services = await api.apiFetch('/api/servicos', {
             auth: false,
-            query: { limit: 100 }
+            query: { limit: PAGE_SIZE, offset }
+          });
+          services.forEach(service => names.add(service.categoria));
+          if (services.length < PAGE_SIZE) {
+            break;
           }
-        );
-
-        const names = [
-          ...new Set(
-            services
-              .map(service => service.categoria)
-              .filter(Boolean)
-          )
-        ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-
-        // Evita duplicar opções caso a função seja executada novamente.
-        const existing = new Set(
-          Array.from(category.options).map(option => option.value)
-        );
-
-        names.forEach(name => {
-          if (existing.has(name)) {
-            return;
-          }
-
+        }
+        const sortedNames = [...names].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        sortedNames.forEach(name => {
           const option = document.createElement('option');
           option.value = name;
           option.textContent = name;
-
           category.appendChild(option);
         });
-
       } catch (error) {
-        // As categorias são apenas um atalho.
-        // A listagem principal continua funcionando.
+        categoryLoadError = `Não foi possível carregar todas as categorias: ${error.message}`;
       }
     }
 
-    // Busca os serviços de acordo com os filtros.
-    async function loadServices() {
+    async function loadServices(append = false) {
       const request = ++latestRequest;
       const filters = readFilters();
-
-      hideMessage(filterError);
-      hideMessage(catalogError);
-      hideMessage(emptyState);
+      filterError.hidden = true;
+      catalogError.hidden = true;
+      emptyState.hidden = true;
+      if (!append) {
+        loadMore.hidden = true;
+      }
+      loadMore.disabled = true;
 
       if (filters.error) {
         cards.replaceChildren();
-
-        if (status) {
-          status.hidden = true;
-        }
-
+        status.hidden = true;
+        loadMore.disabled = false;
         showMessage(filterError, filters.error);
         return;
       }
 
-      if (status) {
-        status.textContent = 'Carregando serviços...';
-        status.hidden = false;
-      }
-
+      status.textContent = append ? 'Carregando mais serviços...' : 'Carregando serviços...';
+      status.hidden = false;
       try {
-        const services = await api.apiFetch(
-          '/api/servicos',
-          {
-            auth: false,
-            query: filters.query
-          }
-        );
-
-        // Ignora respostas de pesquisas anteriores.
+        const offset = append ? currentOffset + PAGE_SIZE : 0;
+        const services = await api.apiFetch('/api/servicos', {
+          auth: false,
+          query: { ...filters.query, offset }
+        });
         if (request !== latestRequest) {
-          return;
+          return; // chegou uma resposta mais nova; esta já não vale
         }
-
-        const validServices = Array.isArray(services)
-          ? services
-          : [];
-
-        cards.replaceChildren(
-          ...validServices.map(buildCard)
-        );
-
-        if (status) {
-          status.hidden = true;
+        if (append) {
+          cards.append(...services.map(buildCard));
+        } else {
+          cards.replaceChildren(...services.map(buildCard));
         }
-
-        if (emptyState) {
-          emptyState.hidden = validServices.length > 0;
+        currentOffset = offset;
+        status.hidden = true;
+        emptyState.hidden = cards.children.length > 0;
+        loadMore.hidden = services.length < PAGE_SIZE;
+        if (categoryLoadError) {
+          showMessage(catalogError, categoryLoadError);
         }
-
       } catch (error) {
         if (request !== latestRequest) {
           return;
         }
-
-        cards.replaceChildren();
-
-        if (status) {
-          status.hidden = true;
+        if (!append) {
+          cards.replaceChildren();
         }
-
-        showMessage(
-          catalogError,
-          error.message || 'Não foi possível carregar os serviços.'
-        );
+        status.hidden = true;
+        showMessage(catalogError, error.message);
+        loadMore.hidden = !append;
+      } finally {
+        if (request === latestRequest) {
+          loadMore.disabled = false;
+        }
       }
     }
 
-    // Aguarda um pequeno intervalo antes de pesquisar.
+    let timer = null;
     function scheduleSearch() {
+      latestRequest += 1;
+      loadMore.hidden = true;
       window.clearTimeout(timer);
-
-      timer = window.setTimeout(
-        loadServices,
-        SEARCH_DELAY_MS
-      );
+      timer = window.setTimeout(loadServices, SEARCH_DELAY_MS);
     }
 
-    // Campos de texto e preço.
     ['search', 'price-min', 'price-max', 'location'].forEach(id => {
-      const element = byId(id);
-
-      if (element) {
-        element.addEventListener('input', scheduleSearch);
-      }
+      byId(id).addEventListener('input', scheduleSearch);
     });
-
-    // Categoria e período.
     ['category', 'date-start', 'date-end'].forEach(id => {
-      const element = byId(id);
-
-      if (element) {
-        element.addEventListener('change', loadServices);
-      }
+      byId(id).addEventListener('change', loadServices);
     });
+    loadMore.addEventListener('click', () => loadServices(true));
 
-    loadCategories();
-    loadServices();
+    loadCategories().then(loadServices);
   }
 
   /* ---------- Detalhe do serviço ---------- */
 
   function initializeServiceDetails() {
     const detail = byId('service-detail');
-
-    // Se não estiver na página de detalhes, não executa.
     if (!detail) {
       return;
     }
-
     const loading = byId('service-loading');
     const notFound = byId('service-not-found');
     const message = byId('service-error-message');
-
-    const serviceId = new URLSearchParams(
-      window.location.search
-    ).get('servico');
+    const serviceId = new URLSearchParams(window.location.search).get('servico');
 
     function showProblem(text) {
-      if (loading) {
-        loading.hidden = true;
-      }
-
-      if (message) {
-        message.textContent = text;
-      }
-
-      if (notFound) {
-        notFound.hidden = false;
-      }
+      loading.hidden = true;
+      message.textContent = text;
+      notFound.hidden = false;
     }
 
-    // Validação do ID recebido pela URL.
     if (!/^[0-9]+$/.test(serviceId || '')) {
-      showProblem(
-        'Volte ao catálogo e escolha um serviço para consultar os detalhes.'
-      );
-
+      showProblem('Volte ao catálogo e escolha um serviço para consultar os detalhes.');
       return;
     }
 
-    // Busca os detalhes na API.
-    api.apiFetch(
-      `/api/servicos/${serviceId}`,
-      { auth: false }
-    )
-      .then(service => {
-        const image = byId('service-image');
-        const category = byId('service-category');
-        const name = byId('service-name');
-        const description = byId('service-description');
-        const price = byId('service-price');
-        const location = byId('service-location');
-        const availability = byId('service-availability');
-        const requestLink = byId('request-link');
+    api.apiFetch(`/api/servicos/${serviceId}`, { auth: false }).then(service => {
+      byId('service-image').textContent = iconFor(service.categoria);
+      byId('service-category').textContent = service.categoria;
+      byId('service-name').textContent = service.nome;
+      byId('service-description').textContent = service.descricao || 'Sem descrição informada.';
+      byId('service-price').textContent = formatPrice(service.preco);
+      byId('service-location').textContent = service.localizacao || 'Local não informado';
 
-        if (image) {
-          image.textContent = iconFor(service.categoria);
-        }
+      const availability = byId('service-availability');
+      const periods = service.disponibilidades.slice(0, 3).map(formatPeriod);
+      availability.textContent = periods.length > 0
+        ? periods.join(' · ')
+        : 'Nenhum período publicado pelo prestador';
 
-        if (category) {
-          category.textContent =
-            service.categoria || 'Sem categoria';
-        }
-
-        if (name) {
-          name.textContent =
-            service.nome || 'Serviço sem nome';
-        }
-
-        if (description) {
-          description.textContent =
-            service.descricao || 'Sem descrição informada.';
-        }
-
-        if (price) {
-          price.textContent = formatPrice(service.preco);
-        }
-
-        if (location) {
-          location.textContent =
-            service.localizacao || 'Local não informado';
-        }
-
-        // Disponibilidades
-        if (availability) {
-          const periods = Array.isArray(service.disponibilidades)
-            ? service.disponibilidades
-                .slice(0, 3)
-                .map(formatPeriod)
-            : [];
-
-          availability.textContent = periods.length > 0
-            ? periods.join(' · ')
-            : 'Nenhum período publicado pelo prestador';
-        }
-
-        // Link para solicitar reserva.
-        if (requestLink) {
-          requestLink.href =
-            `reserva.html?servico=${encodeURIComponent(service.id_servico)}`;
-        }
-
-        if (loading) {
-          loading.hidden = true;
-        }
-
-        detail.hidden = false;
-      })
-      .catch(error => {
-        showProblem(
-          error.status === 404
-            ? 'Este serviço não existe ou foi desativado. Volte ao catálogo e escolha outro.'
-            : error.message || 'Não foi possível carregar os detalhes do serviço.'
-        );
-      });
+      byId('request-link').href = `reserva.html?servico=${encodeURIComponent(service.id_servico)}`;
+      loading.hidden = true;
+      detail.hidden = false;
+    }).catch(error => {
+      showProblem(error.status === 404
+        ? 'Este serviço não existe ou foi desativado. Volte ao catálogo e escolha outro.'
+        : error.message);
+    });
   }
 
-  /* ---------- Inicialização ---------- */
-
   document.addEventListener('DOMContentLoaded', () => {
-    if (!api || typeof api.apiFetch !== 'function') {
-      console.error(
-        'EventFyApi não foi carregada. Verifique a ordem dos scripts.'
-      );
-      return;
-    }
-
     initializeCatalog();
     initializeServiceDetails();
   });
-
 })();

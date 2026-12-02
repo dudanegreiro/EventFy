@@ -1032,7 +1032,7 @@ def test_overlapping_active_reservation_returns_conflict(
     assert second.json()["error"]["code"] == "SCHEDULE_CONFLICT"
 
 
-def test_rejection_requires_a_meaningful_reason(
+def test_rejection_requires_a_meaningful_reason_and_accepts_a_valid_reason(
     client: TestClient,
     service_availability: None,
 ) -> None:
@@ -1066,6 +1066,17 @@ def test_rejection_requires_a_meaningful_reason(
     )
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    accepted = client.post(
+        f"/api/reservas/{reservation_id}/decisao",
+        headers={"Authorization": f"Bearer {provider_token}"},
+        json={
+            "decisao": "RECUSADA",
+            "motivo": "A data solicitada nao esta disponivel.",
+        },
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["status"] == "RECUSADA"
 
 
 def test_admin_cannot_read_other_users_reservation(client: TestClient) -> None:
