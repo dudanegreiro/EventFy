@@ -997,8 +997,8 @@ def test_scheduled_job_finalizes_confirmed_reservation_once(
         json={
             "id_evento": event["id_evento"],
             "id_servico": 1001,
-            "data_inicio": "2030-09-10T18:00:00Z",
-            "data_fim": "2030-09-10T21:00:00Z",
+            "data_inicio": "2030-06-10T18:00:00Z",
+            "data_fim": "2030-06-10T21:00:00Z",
         },
     )
     assert created.status_code == 201, created.text
