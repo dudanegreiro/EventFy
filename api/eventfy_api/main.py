@@ -1,4 +1,5 @@
 import io
+from math import ceil
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -15,6 +16,14 @@ from psycopg.errors import ExclusionViolation, ForeignKeyViolation, UniqueViolat
 
 from eventfy_api.config import Settings, get_settings
 from eventfy_api.database import get_connection
+from eventfy_api.domain import (
+    RESERVATION_RESPONSE_SLA,
+    can_cancel_reservation,
+    can_transition,
+    cancellation_window_is_open,
+    reservation_expiration_due,
+    service_period_is_available,
+)
 from eventfy_api.errors import ApiError, error_response
 from eventfy_api.schemas import (
     AvailabilityCreate,
@@ -59,6 +68,9 @@ app.add_middleware(
 )
 
 MAX_ATTACHMENT_BYTES = 10_000_000
+LOGIN_MAX_FAILED_ATTEMPTS = 5
+LOGIN_FAILURE_WINDOW = timedelta(minutes=15)
+LOGIN_LOCKOUT_DURATION = timedelta(minutes=15)
 ATTACHMENT_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
@@ -114,6 +126,30 @@ def login(
     settings: Settings = Depends(get_settings),
     connection: psycopg.Connection = Depends(get_connection),
 ) -> TokenResponse:
+    email = request.email.strip().lower()
+    now = datetime.now(timezone.utc)
+    connection.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+        (email,),
+    )
+    attempt = connection.execute(
+        """
+        SELECT falhas, janela_inicio, bloqueado_ate
+        FROM public.tentativa_login
+        WHERE email_digest = digest(%s, 'sha256')
+        FOR UPDATE
+        """,
+        (email,),
+    ).fetchone()
+    if attempt and attempt["bloqueado_ate"] and attempt["bloqueado_ate"] > now:
+        retry_after = max(1, ceil((attempt["bloqueado_ate"] - now).total_seconds()))
+        raise ApiError(
+            429,
+            "LOGIN_RATE_LIMITED",
+            "Muitas tentativas de login. Tente novamente mais tarde.",
+            {"Retry-After": str(retry_after)},
+        )
+
     user = connection.execute(
         """
         SELECT id_usuario, tipo_usuario
@@ -122,16 +158,53 @@ def login(
           AND ativo
           AND senha_hash = crypt(%s, senha_hash)
         """,
-        (request.email, request.senha),
+        (email, request.senha),
     ).fetchone()
     if user is None:
+        if attempt and attempt["janela_inicio"] > now - LOGIN_FAILURE_WINDOW:
+            failures = attempt["falhas"] + 1
+            window_started = attempt["janela_inicio"]
+        else:
+            failures = 1
+            window_started = now
+        locked_until = (
+            now + LOGIN_LOCKOUT_DURATION
+            if failures >= LOGIN_MAX_FAILED_ATTEMPTS
+            else None
+        )
+        connection.execute(
+            """
+            INSERT INTO public.tentativa_login (
+                email_digest, falhas, janela_inicio, bloqueado_ate, atualizado_em
+            )
+            VALUES (digest(%s, 'sha256'), %s, %s, %s, %s)
+            ON CONFLICT (email_digest) DO UPDATE SET
+                falhas = EXCLUDED.falhas,
+                janela_inicio = EXCLUDED.janela_inicio,
+                bloqueado_ate = EXCLUDED.bloqueado_ate,
+                atualizado_em = EXCLUDED.atualizado_em
+            """,
+            (email, failures, window_started, locked_until, now),
+        )
+        # Failed-attempt counters must persist despite the API error response.
+        connection.commit()
+        if locked_until is not None:
+            raise ApiError(
+                429,
+                "LOGIN_RATE_LIMITED",
+                "Muitas tentativas de login. Tente novamente mais tarde.",
+                {"Retry-After": str(ceil(LOGIN_LOCKOUT_DURATION.total_seconds()))},
+            )
         raise ApiError(
             401,
             "INVALID_CREDENTIALS",
             "E-mail ou senha invalidos.",
             {"WWW-Authenticate": "Bearer"},
         )
-    now = datetime.now(timezone.utc)
+    connection.execute(
+        "DELETE FROM public.tentativa_login WHERE email_digest = digest(%s, 'sha256')",
+        (email,),
+    )
     expires_at = now + timedelta(minutes=settings.duracao_token_minutos)
     token_id = uuid4()
     connection.execute(
@@ -273,9 +346,7 @@ def _detect_attachment_type(filename: str, content: bytes) -> str | None:
     elif content.startswith(b"\x89PNG\r\n\x1a\n"):
         detected = "image/png"
     elif (
-        len(content) >= 12
-        and content.startswith(b"RIFF")
-        and content[8:12] == b"WEBP"
+        len(content) >= 12 and content.startswith(b"RIFF") and content[8:12] == b"WEBP"
     ):
         detected = "image/webp"
     elif content.startswith(b"%PDF-"):
@@ -287,9 +358,7 @@ def _detect_attachment_type(filename: str, content: bytes) -> str | None:
         except zipfile.BadZipFile:
             return None
         if {"[Content_Types].xml", "word/document.xml"}.issubset(names):
-            detected = (
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            )
+            detected = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         else:
             return None
     else:
@@ -502,12 +571,11 @@ def update_service(
     user: dict[str, Any] = Depends(require_role("PRESTADOR")),
     connection: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, Any]:
-    service = _owned_service(connection, service_id, user)
+    _owned_service(connection, service_id, user)
     changes = request.model_dump(exclude_unset=True)
-    if (
-        {"preco", "localizacao"}.intersection(changes)
-        and _service_has_active_reservations(connection, service_id)
-    ):
+    if {"preco", "localizacao"}.intersection(
+        changes
+    ) and _service_has_active_reservations(connection, service_id):
         raise ApiError(
             409,
             "SERVICE_HAS_ACTIVE_RESERVATIONS",
@@ -565,7 +633,9 @@ def add_service_availability(
 ) -> dict[str, Any]:
     service = _owned_service(connection, service_id, user)
     if not service["ativo"]:
-        raise ApiError(409, "SERVICE_INACTIVE", "Nao e possivel editar servico inativo.")
+        raise ApiError(
+            409, "SERVICE_INACTIVE", "Nao e possivel editar servico inativo."
+        )
     if _service_has_active_reservations(connection, service_id):
         raise ApiError(
             409,
@@ -659,7 +729,9 @@ def upload_service_file(
 ) -> dict[str, Any]:
     service = _owned_service(connection, service_id, user)
     if not service["ativo"]:
-        raise ApiError(409, "SERVICE_INACTIVE", "Nao e possivel editar servico inativo.")
+        raise ApiError(
+            409, "SERVICE_INACTIVE", "Nao e possivel editar servico inativo."
+        )
     if _service_has_active_reservations(connection, service_id):
         raise ApiError(
             409,
@@ -952,8 +1024,12 @@ def _expire_if_overdue(
 ) -> bool:
     if reservation["status"] not in {"SOLICITADA", "EM_ANALISE", "APROVADA"}:
         return False
-    deadline = _expiration_started_at(connection, reservation) + timedelta(hours=48)
-    if datetime.now(timezone.utc) < deadline:
+    state_entered_at = _expiration_started_at(connection, reservation)
+    if not reservation_expiration_due(
+        reservation["status"],
+        state_entered_at,
+        datetime.now(timezone.utc),
+    ):
         return False
     _transition_to_expired(connection, reservation)
     return True
@@ -999,12 +1075,12 @@ def _expire_overdue_reservations(
         ) AS sla
         WHERE r.ativo
           AND r.status IN ('SOLICITADA', 'EM_ANALISE', 'APROVADA')
-          AND sla.estado_desde <= %s - interval '48 hours'
+          AND sla.estado_desde <= %s
           {extra_filter}
         ORDER BY sla.estado_desde, r.id_reserva
         {lock_clause}
         """,
-        (now, *scope_params),
+        (now - RESERVATION_RESPONSE_SLA, *scope_params),
     ).fetchall()
     for reservation in expired:
         _transition_to_expired(connection, reservation)
@@ -1058,37 +1134,38 @@ def create_reservation(
     if service is None:
         raise ApiError(404, "SERVICE_NOT_FOUND", "Servico nao encontrado.")
 
-    availability = connection.execute(
+    service_periods = connection.execute(
         """
-        SELECT
-            EXISTS (
-                SELECT 1
-                FROM public.disponibilidade_servico AS d
-                WHERE d.id_servico = %s
-                  AND d.ativo
-                  AND d.tipo = 'DISPONIVEL'
-                  AND tstzrange(d.data_inicio, d.data_fim, '[)')
-                      @> tstzrange(%s, %s, '[)')
-            )
-            AND NOT EXISTS (
-                SELECT 1
-                FROM public.disponibilidade_servico AS d
-                WHERE d.id_servico = %s
-                  AND d.ativo
-                  AND d.tipo = 'BLOQUEIO_MANUAL'
-                  AND tstzrange(d.data_inicio, d.data_fim, '[)')
-                      && tstzrange(%s, %s, '[)')
-            ) AS disponivel
+        SELECT data_inicio, data_fim, tipo
+        FROM public.disponibilidade_servico
+        WHERE id_servico = %s
+          AND ativo
+          AND tipo IN ('DISPONIVEL', 'BLOQUEIO_MANUAL')
+          AND data_inicio < %s
+          AND data_fim > %s
         """,
         (
             request.id_servico,
-            request.data_inicio,
             request.data_fim,
-            request.id_servico,
             request.data_inicio,
-            request.data_fim,
         ),
-    ).fetchone()["disponivel"]
+    ).fetchall()
+    available_periods = [
+        (period["data_inicio"], period["data_fim"])
+        for period in service_periods
+        if period["tipo"] == "DISPONIVEL"
+    ]
+    blocking_periods = [
+        (period["data_inicio"], period["data_fim"])
+        for period in service_periods
+        if period["tipo"] == "BLOQUEIO_MANUAL"
+    ]
+    availability = service_period_is_available(
+        request.data_inicio,
+        request.data_fim,
+        available_periods,
+        blocking_periods,
+    )
     if not availability:
         raise ApiError(
             409,
@@ -1188,7 +1265,7 @@ def begin_analysis(
 ) -> dict[str, Any]:
     reservation = _reservation_for_user(connection, reservation_id, user)
     _raise_if_expired(reservation)
-    if reservation["status"] != "SOLICITADA":
+    if not can_transition(reservation["status"], "EM_ANALISE"):
         raise ApiError(
             409,
             "INVALID_RESERVATION_STATE",
@@ -1226,7 +1303,7 @@ def decide_reservation(
 ) -> dict[str, Any]:
     reservation = _reservation_for_user(connection, reservation_id, user)
     _raise_if_expired(reservation)
-    if reservation["status"] != "EM_ANALISE":
+    if not can_transition(reservation["status"], request.decisao):
         raise ApiError(
             409,
             "INVALID_RESERVATION_STATE",
@@ -1299,20 +1376,16 @@ def cancel_reservation(
     reservation = _reservation_for_user(connection, reservation_id, user)
     _raise_if_expired(reservation)
     status = reservation["status"]
-    organizer_can_cancel = user["tipo_usuario"] == "ORGANIZADOR" and status in {
-        "SOLICITADA",
-        "EM_ANALISE",
-        "APROVADA",
-        "CONFIRMADA",
-    }
-    provider_can_cancel = user["tipo_usuario"] == "PRESTADOR" and status == "CONFIRMADA"
-    if not (organizer_can_cancel or provider_can_cancel):
+    if not can_cancel_reservation(user["tipo_usuario"], status):
         raise ApiError(
             409,
             "INVALID_RESERVATION_STATE",
             "Seu papel nao pode cancelar a reserva neste estado.",
         )
-    if datetime.now(timezone.utc) >= reservation["evento_data_inicio"]:
+    if not cancellation_window_is_open(
+        reservation["evento_data_inicio"],
+        datetime.now(timezone.utc),
+    ):
         raise ApiError(
             409,
             "CANCELLATION_WINDOW_CLOSED",
@@ -1362,7 +1435,7 @@ def confirm_reservation(
 ) -> dict[str, Any]:
     reservation = _reservation_for_user(connection, reservation_id, user)
     _raise_if_expired(reservation)
-    if reservation["status"] != "APROVADA":
+    if not can_transition(reservation["status"], "CONFIRMADA"):
         raise ApiError(
             409,
             "INVALID_RESERVATION_STATE",

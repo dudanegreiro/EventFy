@@ -12,12 +12,21 @@ from psycopg.rows import dict_row
 
 from conftest import (
     ADMIN_EMAIL,
+    DEMO_PASSWORD,
     ORGANIZER_EMAIL,
     PROVIDER_EMAIL,
     access_token,
     create_event,
 )
 from eventfy_api.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def isolate_integration_case(test_settings: Settings) -> None:
+    """Rebuild the disposable database before each API contract case."""
+    from conftest import reset_test_database
+
+    reset_test_database(test_settings.url_do_banco)
 
 
 def test_health_and_public_catalog(client: TestClient) -> None:
@@ -319,6 +328,61 @@ def test_login_rejects_invalid_credentials(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
 
 
+def test_login_blocks_email_after_five_consecutive_failures(
+    client: TestClient,
+    test_settings: Settings,
+) -> None:
+    email = ORGANIZER_EMAIL
+    for attempt_number in range(5):
+        response = client.post(
+            "/api/auth/login",
+            json={"email": email, "senha": f"senha-errada-{attempt_number}"},
+        )
+        if attempt_number < 4:
+            assert response.status_code == 401
+            assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
+        else:
+            assert response.status_code == 429
+            assert response.json()["error"]["code"] == "LOGIN_RATE_LIMITED"
+            assert 1 <= int(response.headers["Retry-After"]) <= 900
+
+    correct_password_is_blocked = client.post(
+        "/api/auth/login",
+        json={"email": email, "senha": DEMO_PASSWORD},
+    )
+    assert correct_password_is_blocked.status_code == 429
+
+    with psycopg.connect(
+        test_settings.url_do_banco,
+        row_factory=dict_row,
+    ) as connection:
+        attempt = connection.execute(
+            """
+            SELECT falhas, bloqueado_ate > now() AS bloqueado
+            FROM public.tentativa_login
+            WHERE email_digest = digest(%s, 'sha256')
+            """,
+            (email.lower(),),
+        ).fetchone()
+    assert attempt == {"falhas": 5, "bloqueado": True}
+
+    with psycopg.connect(test_settings.url_do_banco) as connection:
+        connection.execute(
+            """
+            UPDATE public.tentativa_login
+            SET bloqueado_ate = now() - interval '1 second',
+                janela_inicio = now() - interval '16 minutes'
+            WHERE email_digest = digest(%s, 'sha256')
+            """,
+            (email.lower(),),
+        )
+    recovered = client.post(
+        "/api/auth/login",
+        json={"email": email, "senha": DEMO_PASSWORD},
+    )
+    assert recovered.status_code == 200
+
+
 def test_registration_hashes_password_limits_public_roles_and_logout_revokes_token(
     client: TestClient,
     test_settings: Settings,
@@ -392,12 +456,13 @@ def test_registration_hashes_password_limits_public_roles_and_logout_revokes_tok
     logged_out = client.post("/api/auth/logout", headers=headers)
     assert logged_out.status_code == 204
     assert client.get("/api/eventos", headers=headers).status_code == 401
-    assert client.get(
-        "/api/eventos",
-        headers={
-            "Authorization": f"Bearer {another_login.json()['access_token']}"
-        },
-    ).status_code == 200
+    assert (
+        client.get(
+            "/api/eventos",
+            headers={"Authorization": f"Bearer {another_login.json()['access_token']}"},
+        ).status_code
+        == 200
+    )
 
 
 def test_inactive_user_cannot_login_or_use_an_existing_token(
@@ -431,6 +496,7 @@ def test_inactive_user_cannot_login_or_use_an_existing_token(
 def test_authorization_enforces_roles_and_ignores_role_claim(
     client: TestClient,
     test_settings: Settings,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     organizer_token = access_token(client, ORGANIZER_EMAIL)
     provider_token = access_token(client, PROVIDER_EMAIL)
@@ -443,33 +509,50 @@ def test_authorization_enforces_roles_and_ignores_role_claim(
     }
 
     assert client.post("/api/eventos", json=event_payload).status_code == 401
-    assert client.post(
+    denied_response = client.post(
         "/api/eventos",
         headers={"Authorization": f"Bearer {provider_token}"},
         json=event_payload,
-    ).status_code == 403
-    assert client.post(
-        "/api/eventos",
-        headers={"Authorization": f"Bearer {admin_token}"},
-        json=event_payload,
-    ).status_code == 403
-    assert client.post(
-        "/api/reservas/1001/analise",
-        headers={"Authorization": f"Bearer {admin_token}"},
-    ).status_code == 403
-    assert client.post(
-        "/api/reservas/1001/decisao",
-        headers={"Authorization": f"Bearer {admin_token}"},
-        json={"decisao": "APROVADA"},
-    ).status_code == 403
-    assert client.post(
-        "/api/reservas/1001/confirmacao",
-        headers={"Authorization": f"Bearer {admin_token}"},
-    ).status_code == 403
-    assert client.post(
-        "/api/reservas/1001/analise",
-        headers={"Authorization": f"Bearer {organizer_token}"},
-    ).status_code == 403
+    )
+    assert denied_response.status_code == 403
+    assert provider_token not in denied_response.text
+    assert (
+        client.post(
+            "/api/eventos",
+            headers={"Authorization": f"Bearer {admin_token}"},
+            json=event_payload,
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/reservas/1001/analise",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/reservas/1001/decisao",
+            headers={"Authorization": f"Bearer {admin_token}"},
+            json={"decisao": "APROVADA"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/reservas/1001/confirmacao",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/reservas/1001/analise",
+            headers={"Authorization": f"Bearer {organizer_token}"},
+        ).status_code
+        == 403
+    )
     other_organizer = client.post(
         "/api/auth/register",
         json={
@@ -489,10 +572,13 @@ def test_authorization_enforces_roles_and_ignores_role_claim(
     )
     assert other_login.status_code == 200
     other_token = other_login.json()["access_token"]
-    assert client.get(
-        "/api/reservas/1001",
-        headers={"Authorization": f"Bearer {other_token}"},
-    ).status_code == 403
+    assert (
+        client.get(
+            "/api/reservas/1001",
+            headers={"Authorization": f"Bearer {other_token}"},
+        ).status_code
+        == 403
+    )
 
     claims = jwt.decode(
         provider_token,
@@ -505,11 +591,15 @@ def test_authorization_enforces_roles_and_ignores_role_claim(
         test_settings.chave_secreta_jwt.get_secret_value(),
         algorithm="HS256",
     )
-    assert client.post(
-        "/api/eventos",
-        headers={"Authorization": f"Bearer {forged_role_token}"},
-        json=event_payload,
-    ).status_code == 403
+    assert (
+        client.post(
+            "/api/eventos",
+            headers={"Authorization": f"Bearer {forged_role_token}"},
+            json=event_payload,
+        ).status_code
+        == 403
+    )
+    assert provider_token not in caplog.text
 
 
 def test_organizer_provider_flow_records_immutable_history(
@@ -796,19 +886,28 @@ def test_cancellation_after_event_start_is_rejected(
     )
     assert created.status_code == 201, created.text
     reservation_id = created.json()["id_reserva"]
-    assert client.post(
-        f"/api/reservas/{reservation_id}/analise",
-        headers=provider_headers,
-    ).status_code == 200
-    assert client.post(
-        f"/api/reservas/{reservation_id}/decisao",
-        headers=provider_headers,
-        json={"decisao": "APROVADA"},
-    ).status_code == 200
-    assert client.post(
-        f"/api/reservas/{reservation_id}/confirmacao",
-        headers=organizer_headers,
-    ).status_code == 200
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/analise",
+            headers=provider_headers,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/decisao",
+            headers=provider_headers,
+            json={"decisao": "APROVADA"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/confirmacao",
+            headers=organizer_headers,
+        ).status_code
+        == 200
+    )
 
     real_datetime = datetime
 
@@ -873,9 +972,7 @@ def test_expiration_job_expires_each_unanswered_stage(
                 == 200
             )
 
-    admin_headers = {
-        "Authorization": f"Bearer {access_token(client, ADMIN_EMAIL)}"
-    }
+    admin_headers = {"Authorization": f"Bearer {access_token(client, ADMIN_EMAIL)}"}
     real_datetime = datetime
 
     class FutureDateTime(real_datetime):
@@ -914,7 +1011,9 @@ def test_expiration_job_expires_each_unanswered_stage(
         assert history.status_code == 200
         assert history.json()[-1]["status_novo"] == "EXPIRADA"
         assert history.json()[-1]["id_usuario"] is None
-    with psycopg.connect(test_settings.url_do_banco, row_factory=dict_row) as connection:
+    with psycopg.connect(
+        test_settings.url_do_banco, row_factory=dict_row
+    ) as connection:
         schedule_block = connection.execute(
             """
             SELECT ativo
@@ -1020,7 +1119,7 @@ def test_overlapping_active_reservation_returns_conflict(
     assert second.json()["error"]["code"] == "SCHEDULE_CONFLICT"
 
 
-def test_rejection_requires_a_meaningful_reason(
+def test_rejection_requires_a_meaningful_reason_and_accepts_a_valid_reason(
     client: TestClient,
     service_availability: None,
 ) -> None:
@@ -1055,6 +1154,17 @@ def test_rejection_requires_a_meaningful_reason(
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "VALIDATION_ERROR"
 
+    accepted = client.post(
+        f"/api/reservas/{reservation_id}/decisao",
+        headers={"Authorization": f"Bearer {provider_token}"},
+        json={
+            "decisao": "RECUSADA",
+            "motivo": "A data solicitada nao esta disponivel.",
+        },
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["status"] == "RECUSADA"
+
 
 def test_admin_cannot_read_other_users_reservation(client: TestClient) -> None:
     admin_token = access_token(client, ADMIN_EMAIL)
@@ -1079,7 +1189,9 @@ def test_reservation_queue_and_detail_align_expiration_before_job(
     organizer_headers = {"Authorization": f"Bearer {organizer_token}"}
     provider_headers = {"Authorization": f"Bearer {provider_token}"}
 
-    requested_event = create_event(client, organizer_token, "Fila vencida solicitada", day=24)
+    requested_event = create_event(
+        client, organizer_token, "Fila vencida solicitada", day=24
+    )
     requested = client.post(
         "/api/reservas",
         headers=organizer_headers,
@@ -1093,7 +1205,9 @@ def test_reservation_queue_and_detail_align_expiration_before_job(
     assert requested.status_code == 201, requested.text
     requested_id = requested.json()["id_reserva"]
 
-    approved_event = create_event(client, organizer_token, "Fila vencida aprovada", day=25)
+    approved_event = create_event(
+        client, organizer_token, "Fila vencida aprovada", day=25
+    )
     approved = client.post(
         "/api/reservas",
         headers=organizer_headers,
@@ -1169,9 +1283,7 @@ def test_reservation_queue_and_detail_align_expiration_before_job(
     assert blocked_confirmation.status_code == 409
     assert blocked_confirmation.json()["error"]["code"] == "RESERVATION_EXPIRED"
 
-    admin_headers = {
-        "Authorization": f"Bearer {access_token(client, ADMIN_EMAIL)}"
-    }
+    admin_headers = {"Authorization": f"Bearer {access_token(client, ADMIN_EMAIL)}"}
     job_response = client.post(
         "/api/jobs/reservas/expiracoes",
         headers=admin_headers,
@@ -1180,7 +1292,9 @@ def test_reservation_queue_and_detail_align_expiration_before_job(
     assert requested_id not in job_response.json()["reservas_expiradas"]
     assert approved_id not in job_response.json()["reservas_expiradas"]
 
-    with psycopg.connect(test_settings.url_do_banco, row_factory=dict_row) as connection:
+    with psycopg.connect(
+        test_settings.url_do_banco, row_factory=dict_row
+    ) as connection:
         schedule_block = connection.execute(
             """
             SELECT ativo
