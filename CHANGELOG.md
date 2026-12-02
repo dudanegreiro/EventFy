@@ -14,14 +14,19 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 
 ### Adicionado
 - EVT-27 (#47) — Configuração de formatador, linter (`ruff`), build reproduzível e relatório de cobertura (`pytest-cov`) em `pyproject.toml`, `scripts/check.ps1` e `.github/workflows/quality.yml`, com justificativa de áreas sem cobertura em `TESTES.md` e comandos no `README.md`.
+- EVT-07 (#27) — Login, catálogo paginado, criação de eventos, solicitação, lista e análise de reservas pela interface integrada à API.
 - EVT-10 (#30) — Pipeline de integração contínua (`.github/workflows/ci.yml`) com PostgreSQL 17, runner multiplataforma de migrações (`scripts/db_setup.py`) e especificação do check obrigatório `ci` para proteção da branch `main` em `CONTRIBUTING.md`.
+- EVT-25 (#45) — Testes unitários sem banco para disponibilidade, transições, cancelamento, limites do SLA de 48 horas e política de avaliação; regras puras compartilhadas pela API.
+- EVT-89 (#89) — Bloqueio temporário persistente após cinco falhas consecutivas de login por e-mail, com resposta `429`, `Retry-After` e limpeza do contador após autenticação bem-sucedida.
 - EVT-23 (#43) — `TESTES.md` com a estratégia de testes em quatro níveis, 31 casos nas seis áreas críticas (agenda, autenticação, autorização, estados, anexos e auditoria), omissões deliberadas e dúvidas em aberto.
+- #91 — Testes de valor limite da senha no cadastro (12 caracteres, 72 bytes, senhas com acento e último byte considerado no login), em `tests/test_password_limits.py`, com os casos TC-AUT-06 a TC-AUT-10 em `TESTES.md`; `docs/API.md` passa a informar que o mínimo conta caracteres e o máximo conta bytes.
 - EVT-24 (#44) — Roteiro de validação externa com tarefas neutras, registro de observações, rastreabilidade, retorno ao backlog e testes automatizados da estrutura documental.
 - EVT-08 (#28) — Script para restaurar fixtures isoladas e roteiro rastreável da review parcial, com baseline anotada e plano de falha.
 - EVT-01 (#21) — Quatro vistas arquiteturais, decisões de banco, anexos e autenticação e ambiente local com verificação da conexão ao PostgreSQL.
 - Esquema PostgreSQL 17, migrações versionadas, dados fictícios e script PowerShell para preparar o banco local.
 - Documentação de configuração e acesso ao banco pelo pgAdmin em `docs/DATABASE.md`.
 - API REST do fluxo principal com FastAPI, Psycopg 3, autenticação Bearer, catálogo, eventos, reservas e histórico auditável.
+- EVT-39 (#59) — Manual de operação para terceiros (`docs/OPERACAO.md`): instalação, início, verificação em três níveis, parada, backup e restauração segura, atualização e retorno, incidentes, contatos e encerramento seguro, ensaiado em um clone limpo. A validação por uma pessoa de fora e as partes de implantação em plataforma ficam pendentes.
 - Cadastro de organizadores e prestadores, hash bcrypt de senhas e sessões JWT revogáveis com autorização por papel e titularidade.
 - Catálogo de serviços com filtros, gerenciamento do prestador, disponibilidade e anexos validados.
 - Cancelamento justificado, expiração de reservas em 48 horas, liberação vinculada de agenda e proteção transacional contra confirmações concorrentes.

@@ -21,7 +21,7 @@ Para desenvolvimento local, a API aceita chamadas do frontend servido em `localh
 
 ## Autenticacao e erros
 
-`POST /api/auth/register` recebe `nome`, `email`, `senha` (12 a 72 bytes em UTF-8) e `tipo_usuario` (`ORGANIZADOR` ou `PRESTADOR`). O papel `ADMINISTRADOR` nao pode ser escolhido no cadastro publico. Senhas sao armazenadas como hashes bcrypt com fator 12 usando `pgcrypto`.
+`POST /api/auth/register` recebe `nome`, `email`, `senha` (mínimo de 12 caracteres e máximo de 72 bytes em UTF-8) e `tipo_usuario` (`ORGANIZADOR` ou `PRESTADOR`). O papel `ADMINISTRADOR` nao pode ser escolhido no cadastro publico. Senhas sao armazenadas como hashes bcrypt com fator 12 usando `pgcrypto`.
 
 `POST /api/auth/login` recebe `email` e `senha` em JSON. A resposta contem um token Bearer JWT com validade de 30 minutos. Cada requisicao protegida deve enviar `Authorization: Bearer <token>`. O usuario e o papel sao consultados novamente no banco; contas inativas nao autenticam. Cada token esta associado a uma sessao persistida, permitindo invalidacao imediata.
 
@@ -51,6 +51,11 @@ Respostas principais:
 | `413` | Arquivo acima de 10.000.000 bytes |
 | `415` | Conteudo ou MIME de anexo nao permitido |
 | `422` | Corpo invalido ou regra de periodo/justificativa nao atendida |
+| `429` | Login temporariamente bloqueado após tentativas inválidas consecutivas |
+
+### Limite de tentativas de login
+
+Após **5 falhas consecutivas para o mesmo e-mail normalizado** dentro de uma janela de 15 minutos, novas tentativas são recusadas por 15 minutos, inclusive com a senha correta. A API responde `429 LOGIN_RATE_LIMITED` e envia `Retry-After` em segundos. Uma autenticação bem-sucedida limpa o contador; e-mails desconhecidos e senhas incorretas seguem a mesma regra para evitar enumeração. Os contadores persistem no PostgreSQL como SHA-256 do e-mail, sem armazenar o endereço em texto puro.
 
 ## Autorização e dados sensíveis
 
@@ -101,6 +106,8 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 | `GET` | `/api/reservas/{id}/historico` | Participante | Consulta transicoes em ordem cronologica |
 
 O servidor valida papel, titularidade, periodo do evento, disponibilidade, estado atual, justificativa, prazo e conflitos. A expiracao tambem e verificada ao consultar ou tentar alterar uma reserva. As mutacoes e os respectivos registros de historico usam a mesma transacao PostgreSQL; o pre-bloqueio de agenda referencia diretamente a reserva e e liberado ao cancelar ou expirar. A restricao de exclusao de `reserva` e os bloqueios de linha protegem contra conflitos e requisicoes concorrentes.
+
+Consultas SQL usam parâmetros Psycopg para valores externos; trechos SQL dinâmicos são restritos a predicados internos definidos pelo servidor. Limites de tamanho e formato são aplicados no schema da API e novamente pelo banco quando há restrições. A resposta `422` expõe somente campo, tipo e mensagem da validação, sem repetir o valor recebido ou detalhes internos do banco.
 
 Filtros de data devem ser enviados juntos e incluir fuso horario. Quando usados, o servico precisa ter um intervalo `DISPONIVEL` que cubra todo o periodo, sem bloqueio manual ou reserva ativa conflitante. A ordenacao por identificador e a paginacao limitada a 100 resultados permitem percorrer catalogos maiores.
 

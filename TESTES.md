@@ -15,7 +15,9 @@ Os casos são apresentados em tabelas com as seguintes colunas:
 | **Entrada** | Ação ou dado submetido ao sistema. |
 | **Resultado esperado** | Comportamento exigido do sistema. Resposta diferente caracteriza falha do teste. |
 
-Esta é uma primeira versão. Os casos devem ser conferidos pelo responsável pelo backend, quanto à viabilidade, e pela responsável pelos requisitos, quanto aos critérios de aceitação, antes de serem automatizados.
+Os testes unitários das regras puras estão em [`tests/test_domain_rules.py`](./tests/test_domain_rules.py); eles não abrem conexão com banco nem fazem chamadas de rede. Os testes de API e persistência ficam em [`tests/test_api.py`](./tests/test_api.py). O relógio dos testes unitários é passado como argumento às regras temporais, permitindo verificar limites sem espera real.
+
+Os cenários automatizados derivam dos critérios de [`docs/REQUISITOS.md`](./docs/REQUISITOS.md). A regra de avaliação é exercitada como política de domínio; sua rota de API pertence à implementação da EVT-18.
 
 ## 2. Estratégia
 
@@ -76,6 +78,11 @@ Os casos de aceitação (nível 4) são conduzidos na sessão com usuário exter
 | TC-AUT-03 | RF01 | Unidade | Valor limite: um abaixo do mínimo | Validar senha de 11 caracteres | Recusada |
 | TC-AUT-04 | RF02 | Integração | Partição: credenciais inválidas | Login com senha incorreta | Login recusado, sem informar qual dado está incorreto |
 | TC-AUT-05 | RF02 | Integração | Efeito persistente | Realizar logout e reutilizar o mesmo token | Requisição recusada, pois a sessão foi revogada |
+| TC-AUT-06 | RF01 | Integração | Valor limite: mínimo | Cadastrar com senha de exatamente 12 caracteres | Cadastro aceito (HTTP 201) |
+| TC-AUT-07 | RF01, RF02 | Integração | Valor limite: máximo em bytes | Cadastrar com senha de 72 bytes, uma só ASCII e outra com acento (`a`×70 + `ç`), e entrar com a mesma senha | Cadastro aceito e login autenticado |
+| TC-AUT-08 | RF01 | Integração | Valor limite: um acima do máximo | Cadastrar com senha de 73 bytes e 72 caracteres (`a`×71 + `ç`) | HTTP 422; a senha não aparece na resposta |
+| TC-AUT-09 | RF01 | Integração | Partição: contagem de caracteres e de bytes | Cadastrar com `ç`×37 (74 bytes, 37 caracteres) e com `ç`×11 (22 bytes, 11 caracteres) | Ambas recusadas com HTTP 422, pois o máximo conta bytes e o mínimo conta caracteres |
+| TC-AUT-10 | RF02, RNF-01 | Integração | Valor limite: último byte | Cadastrar senha de 72 bytes terminada em `b` e entrar com a mesma senha terminada em `c` | HTTP 401, pois o último byte é considerado |
 
 ### 3.3 Autorização
 
@@ -131,7 +138,7 @@ Os casos de aceitação (nível 4) são conduzidos na sessão com usuário exter
 Os casos abaixo não foram incluídos nesta versão por limite de escopo e prazo. Todos podem ser acrescentados quando a EVT-09 (#29) for executada.
 
 - **Agenda:** variações de sobreposição parcial (início, fim, contido, idêntico) pertencem à mesma classe de TC-AGD-02. Período inválido, limites do evento, concorrência entre serviços distintos e liberação por cancelamento também ficam de fora.
-- **Autenticação:** limite superior da senha (72 bytes), senha com acento e limite de tentativas de login (dívidas técnicas #89, #90 e #91).
+- **Autenticação:** limite de tentativas de login (dívida técnica #89). Os limites da senha, antes omitidos, constam em TC-AUT-06 a TC-AUT-10 (dívida técnica #91).
 - **Autorização:** usuário inativo, escopo do administrador sobre reservas alheias e adulteração do papel no token.
 - **Estados:** cancelamento sem justificativa, demais transições T01 a T13 isoladas e rotina de finalização (T12).
 - **Anexos:** conteúdo incompatível com a extensão declarada, remoção lógica e acesso por organizadores.
