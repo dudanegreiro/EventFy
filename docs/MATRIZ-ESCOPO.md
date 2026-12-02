@@ -2,7 +2,7 @@
 
 > **Issue:** [#66 — EVT-46: Avaliar escopo entregue contra requisitos](https://github.com/dudanegreiro/EventFy/issues/66)
 >
-> **Posição avaliada:** `main` no commit `e03db09` (01/12/2026). Pull requests abertos aparecem como evidência pendente e **não** contam como entrega.
+> **Posição avaliada:** `main` no commit `13659fa` (02/12/2026). Pull requests abertos aparecem como evidência pendente e **não** contam como entrega.
 >
 > **Fonte dos requisitos:** [`docs/REQUISITOS.md`](./REQUISITOS.md) (HU, RF, RNF, RE e RN).
 
@@ -29,11 +29,11 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 | HU-01 | Solicitação de reserva | Parcial | `POST /api/reservas`; testes `test_organizer_provider_flow_records_immutable_history` e `test_overlapping_active_reservation_returns_conflict`; código `RESERVATION_OUTSIDE_EVENT`; telas `reserva.html` e `solicitada.html` | A notificação ao prestador (CA-01.1) não existe. O prestador vê a solicitação na fila. |
 | HU-02 | Análise e decisão do prestador | Parcial | `POST /api/reservas/{id}/analise` e `/decisao`; teste `test_rejection_requires_a_meaningful_reason_and_accepts_a_valid_reason`; tela `reservas.html` | Não há notificação ao organizador (CA-02.1 e CA-02.2). |
 | HU-03 | Confirmação definitiva | Verificado | `POST /api/reservas/{id}/confirmacao`; testes `test_concurrent_confirmation_records_only_one_transition`, `test_expiration_job_expires_each_unanswered_stage` e `test_overlapping_active_reservation_returns_conflict`; tela `confirmada.html` | — |
-| HU-04 | Acompanhamento e trilha de auditoria | Parcial | `GET /api/reservas/{id}/historico`; teste `test_admin_cannot_read_other_users_reservation`; gatilho `historico_reserva_imutavel_trg` (V1) | A tela `historico.html` do `main` ainda usa dados simulados (`script.js`). A versão ligada à API está no ramo de histórico e cancelamento, fora do `main`. |
+| HU-04 | Acompanhamento e trilha de auditoria | Verificado | `GET /api/reservas/{id}/historico`; teste `test_admin_cannot_read_other_users_reservation`; gatilho `historico_reserva_imutavel_trg` (V1); tela `historico.html` ligada à API | A tela não tem teste automatizado próprio; a regra é verificada na API. |
 | HU-05 | Catálogo com busca e filtros | Verificado | `GET /api/servicos`; testes `test_health_and_public_catalog`, `test_service_management_catalog_filters_and_file_lifecycle` e `test_catalog_returns_200_services_within_rnf03`; tela `catalogo.html` | — |
 | HU-06 | Cadastro e gerenciamento de serviços | Verificado | Rotas `/api/servicos` e `/api/prestador/servicos`; testes `test_service_management_catalog_filters_and_file_lifecycle` e `test_service_edits_respect_ownership_and_active_reservations` | Sem tela de gerenciamento para o prestador. |
 | HU-07 | Cadastro e gerenciamento de eventos | Parcial | `POST /api/eventos` e `GET /api/eventos` | A edição e as regras com reserva ativa estão em revisão no PR #127 (#34). |
-| HU-08 | Cancelamento justificado | Parcial | `POST /api/reservas/{id}/cancelamento`; testes `test_organizer_cancels_approved_reservation_and_releases_schedule`, `test_confirmed_reservation_can_be_cancelled_by_provider` e `test_cancellation_after_event_start_is_rejected` | A API está verificada. As telas `cancelar.html` e `cancelada.html` do `main` ainda são simuladas. |
+| HU-08 | Cancelamento justificado | Verificado | `POST /api/reservas/{id}/cancelamento`; testes `test_organizer_cancels_approved_reservation_and_releases_schedule`, `test_confirmed_reservation_can_be_cancelled_by_provider` e `test_cancellation_after_event_start_is_rejected` | As telas `cancelar.html` e `cancelada.html` usam a API. Elas não têm teste automatizado próprio; a regra é verificada na API. |
 | HU-09 | Expiração automática por SLA de 48 horas | Parcial | Expiração na consulta (`_expire_if_overdue`); rota `POST /api/jobs/reservas/expiracoes`; testes `test_expiration_job_expires_each_unanswered_stage` e `test_reservation_queue_and_detail_align_expiration_before_job` | A execução agendada está em revisão (PR #113, #41, e PR #117, #58). |
 | HU-10 | Avaliação após finalização | Não entregue | — | Ver a seção 7. |
 | HU-11 | Pagamento online | Fora de escopo | Backlog, item 11 | — |
@@ -45,20 +45,20 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 
 | ID | Requisito | Status | Evidência | Observação |
 |---|---|---|---|---|
-| RF01 | Cadastro de usuário | Verificado | `POST /api/auth/register`; testes `test_registration_hashes_password_limits_public_roles_and_logout_revokes_token` e `tests/test_password_limits.py` | A mensagem própria para e-mail repetido está em revisão (PR #122, #90). |
-| RF02 | Autenticação | Verificado | `/api/auth/login` e `/api/auth/logout`; testes `test_login_rejects_invalid_credentials` e `test_registration_hashes_password_limits_public_roles_and_logout_revokes_token` | O limite de tentativas está em revisão (PR #121, #89). |
+| RF01 | Cadastro de usuário | Verificado | `POST /api/auth/register`; testes `test_registration_hashes_password_limits_public_roles_and_logout_revokes_token`, `test_registration_rejects_duplicate_email_ignoring_case_and_whitespace` e `tests/test_password_limits.py` | E-mail repetido responde `409 EMAIL_ALREADY_REGISTERED`, ignorando caixa e espaços. |
+| RF02 | Autenticação | Verificado | `/api/auth/login` e `/api/auth/logout`; testes `test_login_rejects_invalid_credentials`, `test_registration_hashes_password_limits_public_roles_and_logout_revokes_token` e `test_login_blocks_email_after_five_consecutive_failures`; migração V7 | Após cinco falhas seguidas, o e-mail fica bloqueado por 15 minutos (`429 LOGIN_RATE_LIMITED`). |
 | RF03 | Gerenciamento de perfil | Não entregue | Entregue no PR #87 e revertido no PR #111 | Ver as seções 7 e 8. |
 | RF04 | Cadastro de serviço | Verificado | `POST /api/servicos`; teste `test_service_management_catalog_filters_and_file_lifecycle` | — |
 | RF05 | Consulta de serviços | Verificado | `GET /api/servicos`; teste `test_health_and_public_catalog` | — |
 | RF06 | Busca e filtragem | Verificado | Parâmetros `categoria`, `termo`, `preco_minimo`, `preco_maximo`, `localizacao`, `data_inicio` e `data_fim`; teste `test_service_management_catalog_filters_and_file_lifecycle` | — |
 | RF07 | Detalhes do serviço | Implementado | `GET /api/servicos/{id}` devolve os anexos; tela `servico.html` | Sem teste próprio do detalhe. |
 | RF08 | Gerenciamento de serviços | Verificado | `PATCH` e `DELETE /api/servicos/{id}`; teste `test_service_edits_respect_ownership_and_active_reservations` | — |
-| RF09 | Cadastro de evento | Implementado | `POST /api/eventos`, usado como preparação nos testes de reserva | Sem teste próprio das validações do evento. |
+| RF09 | Cadastro de evento | Implementado | `POST /api/eventos`, usado como preparação nos testes de reserva; testes `test_event_accepts_sql_looking_text_as_literal_data` e `test_oversized_user_text_is_rejected` | Os testes cobrem o texto do evento. As validações de data do evento não têm teste próprio. |
 | RF10 | Solicitação de reserva | Verificado | `POST /api/reservas`; teste `test_organizer_provider_flow_records_immutable_history` | A concorrência entre solicitações está em revisão (PR #133). |
 | RF11 | Fila de solicitações | Verificado | `GET /api/reservas` (prestador); teste `test_reservation_queue_and_detail_align_expiration_before_job`; tela `reservas.html` | — |
 | RF12 | Análise da solicitação | Verificado | `/analise` e `/decisao`; teste `test_rejection_requires_a_meaningful_reason_and_accepts_a_valid_reason` | — |
 | RF13 | Confirmação de reserva | Verificado | `/confirmacao`; testes `test_organizer_provider_flow_records_immutable_history` e `test_concurrent_confirmation_records_only_one_transition` | — |
-| RF14 | Cancelamento de reserva | Verificado | `/cancelamento`; três testes de cancelamento (ver HU-08) | A regra está verificada na API. As telas estão pendentes (HU-08). |
+| RF14 | Cancelamento de reserva | Verificado | `/cancelamento`; três testes de cancelamento (ver HU-08); telas `cancelar.html` e `cancelada.html` | — |
 | RF15 | Gerenciamento de eventos | Parcial | `GET /api/eventos` | A edição está em revisão (PR #127). |
 | RF16 | Acompanhamento de reservas | Verificado | `GET /api/reservas/{id}`; teste `test_reservation_queue_and_detail_align_expiration_before_job`; telas de estado (`aprovada.html`, `em-analise.html`, `recusada.html` e outras) | — |
 | RF17 | Avaliação de serviços | Não entregue | — | Ver a seção 7. |
@@ -73,9 +73,9 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 | RNF-01 | Credenciais protegidas | Verificado | `crypt(..., gen_salt('bf', 12))`; testes de cadastro e `tests/test_password_limits.py` | Atende ao nível aceitável (bcrypt com custo ≥ 10). O nível pretendido (Argon2id) não foi adotado. |
 | RNF-02 | Integridade concorrente da agenda | Parcial | Restrição `reserva_sem_sobreposicao_ativa`; testes `test_overlapping_active_reservation_returns_conflict` e `test_concurrent_confirmation_records_only_one_transition` | O teste com duas solicitações simultâneas, que é o "como verificar" do requisito, está em revisão (PR #133). |
 | RNF-03 | Desempenho do catálogo | Parcial | Teste `test_catalog_returns_200_services_within_rnf03` | O teste mede a API. A medição no navegador (três execuções no DevTools) prevista no requisito não foi registrada. |
-| RNF-04 | Responsividade em 360 px | Não verificado | Roteiro em [`VALIDACAO-USUARIO-EVT-24.md`](./VALIDACAO-USUARIO-EVT-24.md) | O próprio documento registra que a sessão e os resultados estão pendentes. |
+| RNF-04 | Responsividade em 360 px | Não verificado | Roteiro em [`VALIDACAO-USUARIO-EVT-24.md`](./VALIDACAO-USUARIO-EVT-24.md) | O próprio documento registra que a sessão e os resultados estão pendentes. O cabeçalho foi ajustado para telas de até 520 px (#139). |
 | RNF-05 | Auditoria imutável | Verificado | Gatilho `historico_reserva_imutavel_trg`; testes do fluxo principal, de cancelamento e de expiração | Cobre as transições existentes. A transição para `FINALIZADA` ainda não existe (RN05). |
-| RNF-06 | Isolamento da política de prazo | Não verificado | Regra das 48 horas em `api/eventfy_api/main.py` | O teste de Parnas não foi executado. O isolamento da política está em revisão (PR #114, #45, e PR #115, #61). |
+| RNF-06 | Isolamento da política de prazo | Parcial | Constante `RESERVATION_RESPONSE_SLA` em `api/eventfy_api/domain.py`; testes `test_expiration_uses_an_explicit_clock_and_the_48_hour_boundary` e demais de `tests/test_domain_rules.py` | A regra das 48 horas está num único ponto, mas duas mensagens em `api/eventfy_api/main.py` escrevem "48 horas" no texto. Mudar o prazo exige alterar os dois arquivos para as mensagens continuarem certas. O teste de Parnas não foi executado. O prazo configurável está em revisão (PR #115, #61). |
 | RNF-07 | Autorização por papel e propriedade | Parcial | Testes `test_authorization_enforces_roles_and_ignores_role_claim`, `test_admin_cannot_read_other_users_reservation` e `test_service_edits_respect_ownership_and_active_reservations` | A matriz completa de operação por papel está pendente na #29. |
 
 ## 5. Restrições
@@ -83,7 +83,7 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 | ID | Restrição | Status | Evidência | Observação |
 |---|---|---|---|---|
 | RE-01 | Cliente e servidor web com API REST JSON | Implementado | `api/eventfy_api/main.py`; telas em `prototipo/` consumindo `js/api.js` | — |
-| RE-02 | Banco relacional com transações | Verificado | PostgreSQL 17, migrações V1 a V5; toda a suíte roda contra o banco | — |
+| RE-02 | Banco relacional com transações | Verificado | PostgreSQL 17, migrações V1 a V5 e V7; toda a suíte roda contra o banco | — |
 | RE-03 | Privacidade e LGPD | Implementado | [`DADOS-PESSOAIS.md`](../DADOS-PESSOAIS.md) (EVT-32) | Inventário documental. Não há teste automatizado de minimização. |
 | RE-04 | Anexos com tipo e tamanho limitados | Verificado | Teste `test_file_upload_rejects_mime_mismatch_and_oversized_content` | — |
 
@@ -129,11 +129,11 @@ Cada decisão tomada sobre esses itens deve gerar uma linha na seção 12 de `RE
 
 | Status | HU | RF | RNF | RE | RN | Total |
 |---|---:|---:|---:|---:|---:|---:|
-| Verificado | 4 | 14 | 2 | 2 | 8 | 30 |
+| Verificado | 6 | 14 | 2 | 2 | 8 | 32 |
 | Implementado | 0 | 2 | 0 | 2 | 1 | 5 |
-| Parcial | 6 | 1 | 3 | 0 | 1 | 11 |
+| Parcial | 4 | 1 | 4 | 0 | 1 | 10 |
 | Em revisão | 1 | 1 | 0 | 0 | 2 | 4 |
-| Não verificado | 0 | 0 | 2 | 0 | 0 | 2 |
+| Não verificado | 0 | 0 | 1 | 0 | 0 | 1 |
 | Não entregue | 1 | 2 | 0 | 0 | 1 | 4 |
 | Fora de escopo | 2 | 0 | 0 | 0 | 0 | 2 |
 | **Total** | **14** | **20** | **7** | **4** | **13** | **58** |

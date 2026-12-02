@@ -2,7 +2,7 @@
 
 Este manual orienta quem precisa operar o EventFy sem conhecer o código: instalar, iniciar, verificar, parar, fazer backup, restaurar, atualizar a versão, tratar um incidente e encerrar o sistema com segurança. Origem: EVT-39 (#59), conforme o capítulo 14.
 
-**Situação descrita:** operação local em Windows com PowerShell e Python 3.14 e procedimento repetível de implantação em nuvem no Render ([seção 8.3](#83-procedimento-repetível-de-implantação-em-nuvem-evt-35--55)). O que depende de trabalho em andamento está marcado como **Pendente** e reunido na seção 12.
+**Situação descrita:** operação local em Windows com PowerShell e Python 3.14 (ensaio completo em 01/12 e repetido em 02/12 no commit `0432bea`, seção 12.1) e procedimento repetível de implantação em nuvem no Render ([seção 8.3](#83-procedimento-repetível-de-implantação-em-nuvem-evt-35--55)). O que depende de trabalho em andamento está marcado como **Pendente** e reunido na seção 12.
 
 Documentos relacionados: [`README.md`](../README.md) (visão geral), [`DATABASE.md`](./DATABASE.md) (banco), [`API.md`](./API.md) (rotas e códigos de erro), [`AMBIENTES.md`](./AMBIENTES.md) (ambientes dev/homolog/prod), [`PLATAFORMA-IMPLANTACAO.md`](./PLATAFORMA-IMPLANTACAO.md) (`ADR-05` / Render), [`ARQUITETURA.md`](../ARQUITETURA.md) (decisões) e [`DADOS-PESSOAIS.md`](./../DADOS-PESSOAIS.md) (tratamento de dados).
 
@@ -17,11 +17,19 @@ Documentos relacionados: [`README.md`](../README.md) (visão geral), [`DATABASE.
 | Componente | O que é | Porta | Como saber que está no ar |
 |---|---|---|---|
 | **PostgreSQL 17** | Banco de dados relacional, com as extensões `btree_gist` e `pgcrypto` | 5432 | `psql -h 127.0.0.1 -U <usuário> -d <banco> -c "SELECT 1"` retorna uma linha |
-| **API EventFy** | FastAPI executada pelo Uvicorn | 8000 | `GET /api/health` responde `200` com `status: "ok"`, `database: "ok"`, `version` e `environment` (`503` se o banco cair) |
+| **API EventFy** | FastAPI executada pelo Uvicorn | 8000 | `GET /api/health` responde `200` com `"status": "ok"`, `"database": "ok"`, `"version"` e `"environment"` (`503` se o banco cair) |
 | **Interface** | Arquivos estáticos da pasta `prototipo/`, servidos por `python -m http.server` | 5500 | A página inicial abre em `http://127.0.0.1:5500/` |
 | **Anexos** | Arquivos enviados pelos prestadores, gravados em disco | — | A pasta `LOCAL_DOS_ARQUIVOS` existe e é gravável |
 
-**Atenção ao `GET /api/health`.** Desde a `EVT-37` (`#57`), `/api/health` consulta o PostgreSQL (`SELECT 1`), retorna `200` (`status: "ok"`) ou `503` (`status: "degraded"`), informa `version` (`VERSAO_APP`) e inclui `X-Request-ID`. Para validar também autenticação de ponta a ponta, execute a verificação em três níveis da seção 6.2.
+**O que o `GET /api/health` informa.** Desde a `EVT-37` (`#57`), ele consulta o banco a cada chamada e devolve a situação, a versão (`VERSAO_APP`) e o ambiente (`AMBIENTE`), além do cabeçalho `X-Request-ID`:
+
+| Resposta | Significado |
+|---|---|
+| `200` com `"status": "ok"` e `"database": "ok"` | A API está no ar e consegue falar com o banco |
+| `503` com `"status": "degraded"` e `"database": "unavailable"` | A API está no ar, mas não alcança o banco: banco parado, endereço errado ou senha errada no `URL_DO_BANCO` |
+| `500` com `"code": "INTERNAL_ERROR"` | A configuração é inválida, por exemplo `CHAVE_SECRETA_JWT` curta ou ausente |
+
+O health check não prova que o login funciona. A verificação completa continua sendo a de três níveis da seção 6.2.
 
 **Origens aceitas pela API (CORS).** A API lê a variável `CORS_ORIGINS` (lista separada por vírgula). O padrão local aceita `http://localhost` e `http://127.0.0.1` nas portas **5500** e **5173**; abrir `index.html` diretamente (`file://`) não funciona. Para demonstração contra ambiente público mantendo a interface local (`#65`), inclua a origem local em `CORS_ORIGINS` ou configure `window.EVENTFY_API_URL` apontando para a URL pública da API.
 
@@ -37,7 +45,7 @@ Documentos relacionados: [`README.md`](../README.md) (visão geral), [`DATABASE.
 | Git | Qualquer versão recente | Para obter o código e trocar de versão |
 | Navegador | Qualquer versão atual | Para usar a interface |
 
-**Bibliotecas Python.** `requirements.txt` lista as dependências de execução: `fastapi`, `python-multipart`, `psycopg[binary]`, `pydantic-settings`, `PyJWT` e `uvicorn[standard]`. No ensaio desta versão, a instalação deixou 26 pacotes. `requirements-dev.txt` acrescenta `httpx` e `pytest`, necessários só para testes e desnecessários em operação.
+**Bibliotecas Python.** `requirements.txt` lista as dependências de execução: `fastapi`, `python-multipart`, `psycopg[binary]`, `pydantic-settings`, `PyJWT` e `uvicorn[standard]`. No ensaio desta versão, a instalação deixou 26 pacotes. `requirements-dev.txt` acrescenta `httpx`, `pytest`, `pytest-cov` e `ruff`, necessários só para testes e verificação de qualidade e desnecessários em operação.
 
 ## 4. Variáveis de ambiente
 
@@ -49,6 +57,11 @@ As variáveis ficam no arquivo `.env`, na raiz. O arquivo **nunca** vai para o G
 | `CHAVE_SECRETA_JWT` | Sim | — | Segredo que assina os tokens de sessão. Mínimo de 32 caracteres e não pode começar com `GERAR_` |
 | `DURACAO_TOKEN_MINUTOS` | Não | `30` | Validade de cada sessão, em minutos |
 | `LOCAL_DOS_ARQUIVOS` | Não | `./uploads` | Pasta dos anexos |
+| `AMBIENTE` | Não | `desenvolvimento` | Nome do ambiente mostrado pelo health check (`desenvolvimento`, `homologacao` ou `producao`, conforme [`AMBIENTES.md`](./AMBIENTES.md)) |
+| `VERSAO_APP` | Não | `0.2.0` | Versão mostrada pelo health check e pela documentação interativa (`/docs`) |
+| `NIVEL_LOG` | Não | `INFO` | Nível mínimo dos logs: `DEBUG`, `INFO`, `WARNING`, `ERROR` ou `CRITICAL` |
+
+`VERSAO_APP` e `NIVEL_LOG` só valem quando a API é iniciada com `--env-file .env`, como na seção 6.1, ou quando estão definidas no ambiente do sistema. Sem isso, o log fica em `INFO` e o `/docs` mostra `0.2.0`, mesmo que o `.env` diga outra coisa.
 
 **Gerar a chave:**
 
@@ -98,7 +111,7 @@ Resultado esperado: uma linha de 64 caracteres. Copie-a para `CHAVE_SECRETA_JWT`
    .\scripts\db-setup.ps1 -Username eventfy_dev
    ```
 
-   Resultado esperado, em um banco vazio: uma linha `Migracao V<n> aplicada` para cada arquivo de `db/migrations/` e, no fim, `Banco 'eventfy' pronto.` No estado descrito, são as versões V1 a V5, e o banco fica com 3 usuários, 1 serviço e 3 reservas de demonstração. O comando pode ser repetido: versões já aplicadas aparecem como `ja aplicada`.
+   Resultado esperado, em um banco vazio: uma linha `Migracao V<n> aplicada` para cada arquivo de `db/migrations/` e, no fim, `Banco 'eventfy' pronto.` No estado descrito, são as versões V1 a V5 e V7 (a V6 não existe no `main`), e o banco fica com 3 usuários, 1 serviço e 3 reservas de demonstração. O comando pode ser repetido: versões já aplicadas aparecem como `ja aplicada`.
 
 6. **Iniciar e verificar** conforme as seções 6.1 e 6.2.
 
@@ -123,7 +136,7 @@ Em outro terminal, para a **interface**:
 ### 6.2 Verificar (três níveis)
 
 ```powershell
-# 1. A API responde (não prova que o banco funciona)
+# 1. A API responde e alcança o banco
 Invoke-RestMethod http://127.0.0.1:8000/api/health
 
 # 2. A API consegue ler o banco
@@ -134,7 +147,7 @@ $corpo = @{ email = 'organizador.demo@eventfy.local'; senha = '<senha de demonst
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/auth/login -ContentType 'application/json' -Body $corpo
 ```
 
-Resultado esperado: o nível 1 devolve `status: ok`; o nível 2 devolve a lista de serviços (um serviço no banco de demonstração); o nível 3 devolve um `access_token`. Se o nível 1 passar e os outros derem erro `500`, o problema é de configuração ou de banco: veja a seção 9. A documentação interativa fica em `http://127.0.0.1:8000/docs`.
+Resultado esperado: o nível 1 devolve `status: ok`, `database: ok`, a versão e o ambiente; o nível 2 devolve a lista de serviços (um serviço no banco de demonstração); o nível 3 devolve um `access_token`. Se o nível 1 der `503` ou `500`, veja o que cada resposta significa na seção 2 e o sintoma na seção 9. A documentação interativa fica em `http://127.0.0.1:8000/docs`.
 
 ### 6.3 Parar
 
@@ -153,13 +166,19 @@ Pare (6.3) e inicie (6.1). A troca da `CHAVE_SECRETA_JWT` **invalida todas as se
 
 ### 6.5 Logs
 
-O Uvicorn escreve os registros de acesso e os erros na saída do próprio processo. Para guardá-los em arquivo:
+A API escreve uma linha JSON por evento na saída de erro do processo, junto com as mensagens do próprio Uvicorn. Para guardá-las em arquivo:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn eventfy_api.main:app --app-dir api --env-file .env 2>&1 | Tee-Object -FilePath eventfy-api.log
 ```
 
-Os erros `500` trazem o rastreamento completo no log. Não publique esse arquivo: ele pode conter dados de requisições.
+Cada linha JSON tem `timestamp`, `component`, `level`, `request_id` e `message`, e as requisições trazem também `method`, `path`, `status_code` e `duration_ms`. E-mails, senhas, tokens e a senha do `URL_DO_BANCO` são mascarados antes de serem gravados.
+
+- **Seguir um erro:** toda resposta da API leva o cabeçalho `X-Request-ID`. Anote esse valor e procure no log: `Select-String -Path eventfy-api.log -Pattern '<X-Request-ID>'`.
+- **Achar os alertas:** os erros críticos (banco inacessível no health check e erro interno não tratado) saem com nível `CRITICAL` e `"alert": true`: `Select-String -Path eventfy-api.log -Pattern '"alert": true'`.
+- **Nível de detalhe:** controlado por `NIVEL_LOG` (seção 4).
+
+Os erros `500` também trazem o rastreamento completo, que pode conter dados de requisições. Não publique esse arquivo.
 
 ## 7. Banco de dados: migrações, backup e restauração
 
@@ -183,7 +202,7 @@ pg_restore --list "<pasta>\eventfy-AAAAMMDD-HHMM.dump" | Select-String "TABLE DA
 
 Resultado esperado: o primeiro comando termina sem mensagem, e o segundo lista as tabelas com dados (`usuario`, `evento`, `servico`, `reserva` e as demais).
 
-**Cuidados.** O arquivo contém e-mails e hashes de senha, que são dados pessoais: guarde-o **fora do repositório**, em pasta com acesso restrito, e não o envie por canais abertos. O `.gitignore` não bloqueia `*.dump` (Pendente, seção 12), então confira `git status` antes de qualquer commit.
+**Cuidados.** O arquivo contém e-mails e hashes de senha, que são dados pessoais: guarde-o **fora do repositório**, em pasta com acesso restrito, e não o envie por canais abertos. O `.gitignore` bloqueia a pasta `backups/` e os arquivos `*.dump`. O script `scripts\backup-db.ps1` faz o mesmo backup; o exemplo de [`DATABASE.md`](./DATABASE.md) grava em `backups/`.
 
 ### 7.3 Restauração segura
 
@@ -294,7 +313,7 @@ Ao concluir uma publicação, registre: data/hora UTC, operador (`@github`), amb
 
 ### 9.1 Passos gerais
 
-1. **Registre** a hora, o sintoma e a mensagem exata. Não altere nada antes de coletar o log (6.5).
+1. **Registre** a hora, o sintoma, a mensagem exata e o `X-Request-ID` da resposta, se houver. Não altere nada antes de coletar o log (6.5).
 2. **Verifique em três níveis** (6.2) para localizar a camada com problema.
 3. **Procure o sintoma** na tabela abaixo.
 4. Se houver risco aos dados, **pare a API e faça um backup** (7.2) antes de qualquer correção.
@@ -306,7 +325,9 @@ Ao concluir uma publicação, registre: data/hora UTC, operador (`@github`), amb
 | Sintoma | Causa provável | Ação |
 |---|---|---|
 | Ao iniciar: `Invalid value for '--env-file': Path '.env' does not exist` | Falta o arquivo `.env` | Crie o `.env` a partir de `.env.example` (seção 5, passo 4) |
-| A API inicia, `/api/health` dá `200`, mas o catálogo e o login dão `500` | Configuração inválida (chave curta ou ausente), senha do banco errada ou banco fora do ar | Leia o final do log (6.5). Confira o `.env` (seção 4). Teste o banco com `psql -h 127.0.0.1 -U <usuário> -d <banco> -c "SELECT 1"` |
+| `/api/health` dá `503` com `"database": "unavailable"`; o catálogo e o login dão `500` (com o banco parado, o `500` pode demorar cerca de 2 minutos) | Banco fora do ar, endereço errado ou senha errada no `URL_DO_BANCO` | Procure o alerta `database_unavailable` no log (6.5). Teste o banco com `psql -h 127.0.0.1 -U <usuário> -d <banco> -c "SELECT 1"` e confira o `URL_DO_BANCO` (seção 4) |
+| `/api/health` e todas as rotas dão `500` com `INTERNAL_ERROR` | Configuração inválida, em geral `CHAVE_SECRETA_JWT` curta ou ausente | Procure o alerta `unhandled_exception` no log (6.5); o rastreamento logo abaixo cita a variável. Corrija o `.env` (seção 4) e reinicie (6.4) |
+| Login responde `429` com `LOGIN_RATE_LIMITED`, mesmo com a senha certa | Cinco senhas erradas seguidas para o mesmo e-mail bloqueiam esse e-mail por 15 minutos (o cabeçalho `Retry-After` dá os segundos que faltam). As outras contas continuam entrando | Espere o prazo. Para liberar antes, depois de confirmar que a pessoa é a dona da conta: `psql -h 127.0.0.1 -U <usuário> -d <banco> -c "DELETE FROM public.tentativa_login WHERE email_digest = digest(lower(trim('<e-mail>')), 'sha256');"` (a resposta é `DELETE 1`) |
 | Ao iniciar: `[Errno 10048] error while attempting to bind on address ('127.0.0.1', 8000)` | A porta 8000 já está em uso, em geral por outra instância (o texto que segue varia com o idioma do Windows) | Encerre o processo que usa a porta (seção 6.3) e inicie de novo |
 | `401` para todos os usuários, de repente | A `CHAVE_SECRETA_JWT` foi trocada ou o token passou de 30 minutos | Esperado: peça que as pessoas entrem de novo |
 | `Ha versoes de migracao duplicadas: V<n>` | Duas migrações com o mesmo número | Renumere a migração mais recente para o próximo número livre (7.1) |
@@ -356,6 +377,8 @@ Para desativar o sistema sem deixar dados ou credenciais expostos. A ordem impor
 
 Em 01/12/2026, em um **clone limpo** do commit `e03db09`, em Windows com Python 3.14.10 e PostgreSQL 17, foram executados: instalação das dependências, criação do `.env`, migrações em banco vazio, partida da API, verificação em três níveis, parada, troca da chave (com a invalidação das sessões), restauração segura e as falhas da tabela 9.2 (sem `.env`, chave curta, senha do banco errada, banco inacessível e porta ocupada). As mensagens e os resultados citados neste manual são os observados.
 
+Em 02/12/2026, no commit `0432bea`, foram repetidos os pontos que mudaram com os PRs #110, #116 e #121: o health check com o banco no ar (`200`), parado (`503` em cerca de 3 segundos), com senha errada (`503`) e com chave curta (`500`); o formato das linhas de log, o `X-Request-ID` e os alertas `CRITICAL`; e o bloqueio de login na quinta senha errada (`429`, `Retry-After: 900`), com outra conta entrando normalmente e o desbloqueio de uma conta só pelo comando da tabela 9.2.
+
 ### 12.2 Validação por uma pessoa de fora
 
 O critério "uma pessoa de fora consegue seguir o manual" **só se cumpre quando alguém que não participou do projeto executar as seções 5, 6 e 7.2 a 7.3** e registrar o resultado:
@@ -372,5 +395,4 @@ O critério "uma pessoa de fora consegue seguir o manual" **só se cumpre quando
 | Recriação da tag `v1.0.0` sobre o commit final de release na `main` | EVT-44 (`#64`) |
 | Processo agendado de expiração e finalização (2, 9.2) | EVT-21 (`#41`) e EVT-38 (`#58`) |
 | Periodicidade do backup e retenção (7.2, 11) | Definição da equipe e validação jurídica, conforme `DADOS-PESSOAIS.md` |
-| Bloqueio de login por tentativas inválidas e como liberar uma conta (9.2) | Dívida técnica `#89` (já integrada na `main` via `V7`, documentar desbloqueio operacional) |
 | Canal e horário de atendimento (10) | Definição da equipe |

@@ -1,14 +1,11 @@
-import io
 import logging
 import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from math import ceil
-from pathlib import Path
 from time import perf_counter
 from typing import Any
 from uuid import UUID, uuid4
-import zipfile
 
 import psycopg
 from fastapi import Depends, FastAPI, File, Query, Request, UploadFile
@@ -17,6 +14,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from psycopg.errors import ExclusionViolation, ForeignKeyViolation, UniqueViolation
 
+from eventfy_api.attachments import (
+    MAX_ATTACHMENT_BYTES,
+    delete_stored_file,
+    resolve_attachment_path,
+    save_attachment_bytes,
+    validate_attachment_upload,
+)
 from eventfy_api.config import (
     DEFAULT_CORS_ORIGINS,
     Settings,
@@ -113,20 +117,9 @@ async def observability_middleware(request: Request, call_next):
     return response
 
 
-MAX_ATTACHMENT_BYTES = 10_000_000
 LOGIN_MAX_FAILED_ATTEMPTS = 5
 LOGIN_FAILURE_WINDOW = timedelta(minutes=15)
 LOGIN_LOCKOUT_DURATION = timedelta(minutes=15)
-ATTACHMENT_TYPES = {
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-    ".pdf": "application/pdf",
-    ".docx": (
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    ),
-}
 
 
 @app.exception_handler(ApiError)
@@ -431,40 +424,6 @@ def _owned_service(
     if service["id_prestador"] != user["id_usuario"]:
         raise ApiError(403, "FORBIDDEN", "Voce nao e titular deste servico.")
     return service
-
-
-def _detect_attachment_type(filename: str, content: bytes) -> str | None:
-    if filename.rsplit(".", 1)[-1].lower() not in {
-        extension.removeprefix(".") for extension in ATTACHMENT_TYPES
-    }:
-        return None
-
-    extension = Path(filename).suffix.lower()
-    if content.startswith(b"\xff\xd8\xff"):
-        detected = "image/jpeg"
-    elif content.startswith(b"\x89PNG\r\n\x1a\n"):
-        detected = "image/png"
-    elif (
-        len(content) >= 12 and content.startswith(b"RIFF") and content[8:12] == b"WEBP"
-    ):
-        detected = "image/webp"
-    elif content.startswith(b"%PDF-"):
-        detected = "application/pdf"
-    elif zipfile.is_zipfile(io.BytesIO(content)):
-        try:
-            with zipfile.ZipFile(io.BytesIO(content)) as archive:
-                names = set(archive.namelist())
-        except zipfile.BadZipFile:
-            return None
-        if {"[Content_Types].xml", "word/document.xml"}.issubset(names):
-            detected = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        else:
-            return None
-    else:
-        return None
-    if ATTACHMENT_TYPES.get(extension) != detected:
-        return None
-    return detected
 
 
 @app.get("/api/servicos", response_model=list[PublicService])
@@ -838,39 +797,13 @@ def upload_service_file(
             "Anexos nao podem ser alterados enquanto houver reservas ativas.",
         )
 
-    filename = Path(file.filename or "").name
-    if not filename or len(filename) > 255:
-        raise ApiError(422, "INVALID_FILE_NAME", "Nome do arquivo invalido.")
     content = file.file.read(MAX_ATTACHMENT_BYTES + 1)
-    if not content:
-        raise ApiError(422, "EMPTY_FILE", "O arquivo enviado esta vazio.")
-    if len(content) > MAX_ATTACHMENT_BYTES:
-        raise ApiError(
-            413,
-            "FILE_TOO_LARGE",
-            "O tamanho maximo permitido por arquivo e 10.000.000 bytes.",
-        )
-
-    detected_type = _detect_attachment_type(filename, content)
-    if detected_type is None or file.content_type != detected_type:
-        raise ApiError(
-            415,
-            "UNSUPPORTED_FILE_TYPE",
-            "Envie JPEG, PNG, WebP, PDF ou DOCX com tipo MIME correspondente ao conteudo.",
-        )
+    filename, detected_type = validate_attachment_upload(
+        file.filename, file.content_type, content
+    )
 
     file_key = uuid4()
-    file_path = settings.local_dos_arquivos / str(file_key)
-    try:
-        file_path.parent.mkdir(parents=True, exist_ok=True)
-        with file_path.open("xb") as stored_file:
-            stored_file.write(content)
-    except OSError as exception:
-        raise ApiError(
-            500,
-            "FILE_STORAGE_ERROR",
-            "Nao foi possivel armazenar o arquivo.",
-        ) from exception
+    file_path = save_attachment_bytes(settings.local_dos_arquivos, file_key, content)
 
     file_url = f"/api/arquivos/{file_key}"
     try:
@@ -893,7 +826,7 @@ def upload_service_file(
         ).fetchone()
         connection.commit()
     except psycopg.Error:
-        file_path.unlink(missing_ok=True)
+        delete_stored_file(file_path)
         raise
     return metadata
 
@@ -915,7 +848,7 @@ def download_service_file(
     ).fetchone()
     if file_record is None:
         raise ApiError(404, "FILE_NOT_FOUND", "Arquivo nao encontrado.")
-    file_path = settings.local_dos_arquivos / str(file_key)
+    file_path = resolve_attachment_path(settings.local_dos_arquivos, file_key)
     if not file_path.is_file():
         raise ApiError(404, "FILE_NOT_FOUND", "Arquivo nao encontrado.")
     return FileResponse(
@@ -1635,7 +1568,9 @@ def reservation_history(
 
 
 @app.exception_handler(UniqueViolation)
-async def handle_unique_violation(_: Request, exception: UniqueViolation) -> JSONResponse:
+async def handle_unique_violation(
+    _: Request, exception: UniqueViolation
+) -> JSONResponse:
     if getattr(exception.diag, "constraint_name", None) == USER_EMAIL_UNIQUE_CONSTRAINT:
         return JSONResponse(
             status_code=409,
