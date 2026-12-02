@@ -25,6 +25,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - Esquema PostgreSQL 17, migrações versionadas, dados fictícios e script PowerShell para preparar o banco local.
 - Documentação de configuração e acesso ao banco pelo pgAdmin em `docs/DATABASE.md`.
 - API REST do fluxo principal com FastAPI, Psycopg 3, autenticação Bearer, catálogo, eventos, reservas e histórico auditável.
+- EVT-39 (#59) — Manual de operação para terceiros (`docs/OPERACAO.md`): instalação, início, verificação em três níveis, parada, backup e restauração segura, atualização e retorno, incidentes, contatos e encerramento seguro, ensaiado em um clone limpo. A validação por uma pessoa de fora e as partes de implantação em plataforma ficam pendentes.
 - Cadastro de organizadores e prestadores, hash bcrypt de senhas e sessões JWT revogáveis com autorização por papel e titularidade.
 - Catálogo de serviços com filtros, gerenciamento do prestador, disponibilidade e anexos validados.
 - Cancelamento justificado, expiração de reservas em 48 horas, liberação vinculada de agenda e proteção transacional contra confirmações concorrentes.
