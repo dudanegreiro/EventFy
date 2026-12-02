@@ -2,7 +2,7 @@
 
 > **Issue:** [#65 — EVT-45: Preparar demonstração da review final em produção](https://github.com/dudanegreiro/EventFy/issues/65)
 >
-> **Base:** `main` em `e03db09` (01/12/2026). Cada passo do roteiro foi ensaiado contra a API desse commit, em banco descartável com o seed `V2__seed_demo_data.sql`: 21 de 21 verificações passaram.
+> **Base:** `main` em `5dba2c0` (02/12/2026). Cada passo do roteiro foi ensaiado contra a API desse commit, em banco descartável com o seed `V2__seed_demo_data.sql`: 21 de 21 verificações passaram. O primeiro ensaio, em `e03db09` (01/12/2026), teve o mesmo resultado.
 >
 > **Duração prevista:** 15 minutos, mais 5 de perguntas.
 
@@ -39,7 +39,7 @@ O roteiro da seção 4 é o mesmo nos três cenários. Muda só o endereço.
    ```
 
    Anotar o SHA. As duas máquinas precisam mostrar o **mesmo** valor.
-2. Instalar as dependências (`pip install -r requirements-dev.txt`) e conferir PostgreSQL 17 e Python.
+2. Instalar as dependências (`pip install -r requirements-dev.txt`) e conferir PostgreSQL 17 e Python. O passo a passo completo de instalação e verificação está em [`docs/OPERACAO.md`](./OPERACAO.md).
 3. Restaurar o banco de demonstração com os dados fictícios:
 
    ```powershell
@@ -53,7 +53,7 @@ O roteiro da seção 4 é o mesmo nos três cenários. Muda só o endereço.
 
 ### 3.2 Trinta minutos antes
 
-1. Restaurar de novo o banco de demonstração (passo 3 acima). O ensaio deixa reservas novas, e a demonstração precisa começar do seed.
+1. Restaurar de novo o banco de demonstração (passo 3 acima). O ensaio deixa reservas novas, e a demonstração precisa começar do seed. Em seguida, zerar os contadores de login, que a restauração não apaga: `psql -d eventfy_demo -c "DELETE FROM public.tentativa_login;"`.
 2. Subir a API e as telas, conforme `prototipo/README.md`:
 
    ```powershell
@@ -72,7 +72,11 @@ O roteiro da seção 4 é o mesmo nos três cenários. Muda só o endereço.
    | Prestador | `prestador.demo@eventfy.local` |
    | Administrador | `admin.demo@eventfy.local` |
 
-   **Não errar a senha no ensaio.** Se o limite de tentativas de login (#89, PR #121) estiver integrado, erros seguidos bloqueiam a conta por um tempo. Se acontecer, restaurar o banco (passo 3 da véspera).
+   **Não errar a senha.** Desde o #121, a quinta senha errada seguida para o mesmo e-mail, dentro de 15 minutos, bloqueia esse e-mail por 15 minutos. Durante o bloqueio, até a senha certa recebe `429 LOGIN_RATE_LIMITED`. **Restaurar o banco de demonstração não desbloqueia**, porque o `restore-demo-data.ps1` não limpa a tabela `tentativa_login`. Para desbloquear na hora:
+
+   ```powershell
+   psql -d eventfy_demo -c "DELETE FROM public.tentativa_login;"
+   ```
 
 ## 4. Roteiro
 
@@ -86,12 +90,12 @@ A coluna **Disponível** indica se o passo já funciona no `main` avaliado ou se
 | **1** | Abrir o catálogo e filtrar a categoria **Alimentacao**. Abrir o buffet. No `/docs`, chamar `GET /api/servicos/1001` | HU-05, RF05, RF06, RF07 | Lista filtrada, tela do serviço e resposta da API | O buffet aparece no filtro, e a tela mostra descrição e preço. A API lista o anexo `buffet-demonstracao.jpg`, que a tela ainda não exibe | Sim | 1:30 |
 | **2** | Entrar como **organizador**, clicar em **Solicitar reserva**, escolher a opção de **novo evento**, preencher "Formatura Turma 2027" e pedir 20:00–23:00. Clicar em **Enviar solicitação** | HU-01, RF09, RF10 | Tela da solicitação | Evento e reserva criados, com a reserva em `SOLICITADA` | Sim | 2:00 |
 | **3** | Pedir o mesmo período de novo, para outro evento. Depois, pedir um horário fora do evento | RNF-02, RN08, CA-01.2, CA-01.3 | Mensagens de erro da API | Conflito recusado (`409 SCHEDULE_CONFLICT`). Fora do evento recusado (`422 RESERVATION_OUTSIDE_EVENT`) | Sim | 1:30 |
-| **4** | Sair e entrar como **prestador**. Abrir **Solicitações**, iniciar a análise, tentar recusar com motivo curto e, por fim, aprovar | HU-02, RF11, RF12, RN04 | Fila e tela de análise | O motivo curto é recusado. A aprovação leva a `APROVADA`. Com o #35, o filtro por estado e o nome do solicitante aparecem | Sim. O filtro depende do #35 | 2:00 |
+| **4** | Sair e entrar como **prestador**. Abrir **Solicitações**, iniciar a análise, tentar recusar com motivo curto e, por fim, aprovar | HU-02, RF11, RF12, RN04 | Fila e tela de análise | O motivo curto é recusado. A aprovação leva a `APROVADA`. Com o PR #137, o filtro por estado e o nome do solicitante aparecem | Sim. O filtro depende do PR #137 (#35) | 2:00 |
 | **5** | Entrar como **organizador** e confirmar a reserva aprovada | HU-03, RF13 | Tela de reserva confirmada | `CONFIRMADA` e agenda bloqueada | Sim | 1:00 |
-| **6** | Abrir **Ver histórico** da reserva | HU-04, RF18, RNF-05 | Lista de transições | `SOLICITADA → EM_ANALISE → APROVADA → CONFIRMADA`, com autor e data | Na tela, depende da mesclagem do José. Sem ela, mostrar `GET /api/reservas/{id}/historico` no `/docs` | 1:00 |
+| **6** | Abrir **Ver histórico** da reserva | HU-04, RF18, RNF-05 | Lista de transições | `SOLICITADA → EM_ANALISE → APROVADA → CONFIRMADA`, com autor e data | Sim, na tela (PR #136) | 1:00 |
 | **7** | No `/docs`, tentar ler a reserva como **administrador** e confirmar como **prestador** | RNF-07, CA-04.2 | Respostas da API | `403` nos dois casos | Sim | 1:00 |
-| **8** | Como organizador, **cancelar** a reserva confirmada com justificativa e pedir o mesmo período de novo | HU-08, RF14, RN09 | Tela de cancelamento e nova solicitação | `CANCELADA` e o período volta a aceitar reserva (`201`) | Na tela, depende da mesclagem do José. Sem ela, usar o `/docs` | 1:30 |
-| **9** | Abrir a reserva `FINALIZADA` do seed na tela de avaliação | HU-10, RF17, RN12 | Nota registrada (5 de 5) | A nota aparece e não há formulário para avaliar de novo | Depende do #38. Sem ele, declarar como não entregue (seção 5) | 1:00 |
+| **8** | Como organizador, **cancelar** a reserva confirmada com justificativa e pedir o mesmo período de novo | HU-08, RF14, RN09 | Tela de cancelamento e nova solicitação | `CANCELADA` e o período volta a aceitar reserva (`201`) | Sim, na tela (PR #136) | 1:30 |
+| **9** | Abrir a reserva `FINALIZADA` do seed na tela de avaliação | HU-10, RF17, RN12 | Nota registrada (5 de 5) | A nota aparece e não há formulário para avaliar de novo | Depende do PR #138 (#38). Sem ele, declarar como não entregue (seção 5) | 1:00 |
 | **10** | Mostrar o CI verde do último commit e o resultado de `pytest -q` | EVT-09, EVT-10 | Página de Actions e terminal | CI verde e suíte sem falhas | Sim | 1:00 |
 | **11** | Ler os itens simulados e fora de escopo (seção 5) | Transparência | Esta lista | Nenhum item simulado apresentado como entregue | Sim | 1:00 |
 
@@ -115,7 +119,7 @@ Esta lista é lida no início (resumida) e no passo 11.
 | Moderação pelo administrador (RF20) | Depende do PR #112 | Só aparece se integrada |
 | Armazenamento de anexos | Diretório local (`LOCAL_DOS_ARQUIVOS`), fora do banco. A tela do serviço ainda não lista os anexos | Anexo mostrado pela API no passo 1 |
 
-O estado de cada requisito está em [`docs/MATRIZ-ESCOPO.md`](./MATRIZ-ESCOPO.md) (PR #134).
+O estado de cada requisito está em [`docs/MATRIZ-ESCOPO.md`](./MATRIZ-ESCOPO.md).
 
 ## 6. Plano de falha
 
@@ -126,7 +130,7 @@ A segunda máquina é preparada na véspera com o **mesmo SHA**, as mesmas vers�
 | URL pública fora do ar ou lenta (cenário A) | Trocar para a máquina principal local (cenário B) e dizer isso em voz alta | 1 minuto |
 | API da máquina principal não responde | Reiniciar o Uvicorn. Se não voltar, trocar para a segunda máquina | 1 minuto |
 | Banco indisponível ou dados alterados | Rodar `restore-demo-data.ps1`. Se falhar, trocar para a segunda máquina | 2 minutos |
-| Conta bloqueada por tentativas de login | Usar a segunda máquina, que tem o banco intacto | Imediato |
+| Conta bloqueada por tentativas de login (`429`) | Rodar `DELETE FROM public.tentativa_login;` (seção 3.2, passo 6). Restaurar o banco não resolve. Se não der, usar a segunda máquina | 30 segundos |
 | Tela com comportamento antigo | `Ctrl+F5`. Se continuar, abrir em janela anônima | 30 segundos |
 | Erro de CORS no navegador | Conferir se as telas estão na porta 5500 e a API na 8000 | 30 segundos |
 | As duas máquinas falham | Mostrar o resultado dos testes automatizados e o ensaio registrado, **dizendo que é registro e não execução ao vivo** | — |
