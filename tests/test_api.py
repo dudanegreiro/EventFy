@@ -1325,8 +1325,8 @@ def test_event_management_enforces_active_reservation_rules(
 ) -> None:
     organizer_token = access_token(client, ORGANIZER_EMAIL)
     provider_token = access_token(client, PROVIDER_EMAIL)
-    organizer_headers = {"Authorization": f"******"}
-    provider_headers = {"Authorization": f"******"}
+    organizer_headers = {"Authorization": f"Bearer {organizer_token}"}
+    provider_headers = {"Authorization": f"Bearer {provider_token}"}
 
     equal_period = client.post(
         "/api/eventos",
