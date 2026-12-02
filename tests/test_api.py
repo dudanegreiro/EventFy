@@ -977,8 +977,8 @@ def test_expiration_worker_sweep_is_explicit_and_idempotent(
         json={
             "id_evento": event["id_evento"],
             "id_servico": 1001,
-            "data_inicio": "2030-08-10T18:00:00Z",
-            "data_fim": "2030-08-10T21:00:00Z",
+            "data_inicio": "2030-06-10T18:00:00Z",
+            "data_fim": "2030-06-10T21:00:00Z",
         },
     )
     assert created.status_code == 201, created.text
