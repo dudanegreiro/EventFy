@@ -25,6 +25,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - EVT-08 (#28) — Script para restaurar fixtures isoladas e roteiro rastreável da review parcial, com baseline anotada e plano de falha.
 - EVT-01 (#21) — Quatro vistas arquiteturais, decisões de banco, anexos e autenticação e ambiente local com verificação da conexão ao PostgreSQL.
 - Esquema PostgreSQL 17, migrações versionadas, dados fictícios e script PowerShell para preparar o banco local.
+- EVT-46 (#66) — Matriz de escopo entregue em `docs/MATRIZ-ESCOPO.md`, com status e evidência de cada HU, RF, RNF, RE e RN.
 - Documentação de configuração e acesso ao banco pelo pgAdmin em `docs/DATABASE.md`.
 - API REST do fluxo principal com FastAPI, Psycopg 3, autenticação Bearer, catálogo, eventos, reservas e histórico auditável.
 - EVT-39 (#59) — Manual de operação para terceiros (`docs/OPERACAO.md`): instalação, início, verificação em três níveis, parada, backup e restauração segura, atualização e retorno, incidentes, contatos e encerramento seguro, ensaiado em um clone limpo. A validação por uma pessoa de fora e as partes de implantação em plataforma ficam pendentes.
