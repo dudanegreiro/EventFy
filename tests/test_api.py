@@ -530,6 +530,75 @@ def test_inactive_user_cannot_login_or_use_an_existing_token(
             )
 
 
+def test_moderation_deactivates_provider_services_and_revokes_sessions(
+    client: TestClient,
+    test_settings: Settings,
+) -> None:
+    admin_token = access_token(client, ADMIN_EMAIL)
+    provider_token = access_token(client, PROVIDER_EMAIL)
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    provider_headers = {"Authorization": f"Bearer {provider_token}"}
+
+    with psycopg.connect(
+        test_settings.url_do_banco,
+        row_factory=dict_row,
+    ) as connection:
+        provider_id = connection.execute(
+            "SELECT id_usuario FROM public.usuario WHERE email = %s",
+            (PROVIDER_EMAIL,),
+        ).fetchone()["id_usuario"]
+        admin_id = connection.execute(
+            "SELECT id_usuario FROM public.usuario WHERE email = %s",
+            (ADMIN_EMAIL,),
+        ).fetchone()["id_usuario"]
+
+    deactivated = client.patch(
+        f"/api/admin/usuarios/{provider_id}/status",
+        headers=admin_headers,
+        json={"ativo": False, "motivo": "Conta suspensa para revisao."},
+    )
+    assert deactivated.status_code == 200, deactivated.text
+    assert client.get("/api/servicos/1001").status_code == 404
+    assert (
+        client.get(
+            "/api/prestador/servicos",
+            headers=provider_headers,
+        ).status_code
+        == 401
+    )
+
+    event = create_event(
+        client,
+        access_token(client, ORGANIZER_EMAIL),
+        "Moderacao",
+    )
+    denied = client.post(
+        "/api/reservas",
+        headers={"Authorization": f"Bearer {access_token(client, ORGANIZER_EMAIL)}"},
+        json={
+            "id_evento": event["id_evento"],
+            "id_servico": 1001,
+            "data_inicio": "2030-06-10T18:00:00Z",
+            "data_fim": "2030-06-10T21:00:00Z",
+        },
+    )
+    assert denied.status_code == 404
+
+    self_deactivation = client.patch(
+        f"/api/admin/usuarios/{admin_id}/status",
+        headers=admin_headers,
+        json={"ativo": False, "motivo": "Tentativa de auto suspensao."},
+    )
+    assert self_deactivation.status_code == 409
+
+    short_reason = client.patch(
+        f"/api/admin/usuarios/{provider_id}/status",
+        headers=admin_headers,
+        json={"ativo": True, "motivo": "curto"},
+    )
+    assert short_reason.status_code == 422
+
+
 def test_authorization_enforces_roles_and_ignores_role_claim(
     client: TestClient,
     test_settings: Settings,
