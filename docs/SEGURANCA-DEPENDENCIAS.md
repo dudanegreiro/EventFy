@@ -9,14 +9,14 @@ Este documento registra as dependências de terceiros do EventFy, a forma de aud
 | Arquivo | Conteúdo |
 |---|---|
 | [`requirements.txt`](../requirements.txt) | Dependências diretas de produção (API). |
-| [`requirements-dev.txt`](../requirements-dev.txt) | Inclui `requirements.txt` e acrescenta as ferramentas de teste. Fonte usada pelo CI e pela auditoria. |
+| [`requirements-dev.txt`](../requirements-dev.txt) | Inclui `requirements.txt` e acrescenta as ferramentas de teste, cobertura e lint. Fonte usada pelo CI e pela auditoria. |
 | [`dev/requirements.txt`](../dev/requirements.txt) | Lista com versões fixas do ambiente local da EVT-01. O CI só a usa se `requirements-dev.txt` não existir. Ver a seção 4. |
 
 As versões são declaradas em faixas (`>=piso,<próxima major`) e não há arquivo de travamento (*lockfile*). Por isso, a versão instalada depende do momento da instalação, e o inventário abaixo é uma fotografia datada.
 
-### 1.2 Resolução de 28/11/2026
+### 1.2 Resolução de 02/12/2026
 
-Resultado de `pip-audit -r requirements-dev.txt` em Windows com Python 3.14: **33 pacotes, sendo 8 diretos e 25 transitivos, sem vulnerabilidade conhecida.** Em Linux (CI), os marcadores de plataforma dos pacotes acrescentam `uvloop` e dispensam `colorama` e `tzdata`.
+Resultado de `pip-audit -r requirements-dev.txt` em Windows com Python 3.14: **36 pacotes, sendo 10 diretos e 26 transitivos, sem vulnerabilidade conhecida.** Em Linux (CI), os marcadores de plataforma dos pacotes acrescentam `uvloop` e dispensam `colorama` e `tzdata`.
 
 | Pacote | Versão | Tipo | Uso | Finalidade ou origem |
 |---|---|---|---|---|
@@ -26,6 +26,7 @@ Resultado de `pip-audit -r requirements-dev.txt` em Windows com Python 3.14: **3
 | `certifi` | 2026.11.20 | transitiva | — | Trazida por: httpcore, httpx |
 | `click` | 8.5.1 | transitiva | — | Trazida por: uvicorn |
 | `colorama` | 0.4.6 | transitiva | — | Trazida por: pytest |
+| `coverage` | 7.18.0 | transitiva | — | Trazida por: pytest-cov |
 | `fastapi` | 0.165.0 | direta | produção | Framework web da API |
 | `h11` | 0.16.0 | transitiva | — | Trazida por: httpcore, uvicorn |
 | `httpcore` | 1.0.9 | transitiva | — | Trazida por: httpx |
@@ -33,8 +34,8 @@ Resultado de `pip-audit -r requirements-dev.txt` em Windows com Python 3.14: **3
 | `httpx` | 0.29.0 | direta | teste | Cliente HTTP usado pelo cliente de teste da API |
 | `idna` | 3.20 | transitiva | — | Trazida por: anyio, httpx |
 | `iniconfig` | 2.3.1 | transitiva | — | Trazida por: pytest |
-| `opentelemetry-api` | 1.45.2 | transitiva | — | Trazida por: fastapi |
-| `pluggy` | 1.7.0 | transitiva | — | Trazida por: pytest |
+| `opentelemetry-api` | 1.45.3 | transitiva | — | Trazida por: fastapi |
+| `pluggy` | 1.7.0 | transitiva | — | Trazida por: pytest, pytest-cov |
 | `psycopg` | 3.3.9 | direta | produção | Acesso ao PostgreSQL |
 | `psycopg-binary` | 3.3.9 | transitiva | — | Extra `binary` do `psycopg` |
 | `pydantic` | 2.14.4 | transitiva | — | Trazida por: fastapi, pydantic-settings |
@@ -43,9 +44,11 @@ Resultado de `pip-audit -r requirements-dev.txt` em Windows com Python 3.14: **3
 | `pygments` | 2.21.0 | transitiva | — | Trazida por: pytest |
 | `pyjwt` | 2.15.1 | direta | produção | Emissão e validação dos tokens de sessão |
 | `pytest` | 9.2.0 | direta | teste | Execução dos testes automatizados |
+| `pytest-cov` | 6.3.0 | direta | teste | Relatório de cobertura dos testes |
 | `python-dotenv` | 1.2.4 | transitiva | — | Trazida por: pydantic-settings |
 | `python-multipart` | 0.0.34 | direta | produção | Recebimento de arquivos enviados (anexos) |
 | `pyyaml` | 6.0.4 | transitiva | — | Extra `standard` do `uvicorn` |
+| `ruff` | 0.17.6 | direta | teste | Formatação e análise estática do código |
 | `starlette` | 1.10.0 | transitiva | — | Trazida por: fastapi |
 | `typing-extensions` | 4.16.0 | transitiva | — | Trazida por: anyio, fastapi, opentelemetry-api, pydantic, pydantic-settings, pydantic_core, typing-inspection |
 | `typing-inspection` | 0.4.5 | transitiva | — | Trazida por: fastapi, pydantic, pydantic-settings |
