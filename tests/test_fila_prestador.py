@@ -103,7 +103,11 @@ def test_provider_queue_lists_only_requests_for_own_services(
     other_service = create_open_service(client, other_provider)
 
     own = request_reservation(
-        client, organizer, create_event(client, organizer, "Festa", day=11)["id_evento"], 1001, 11
+        client,
+        organizer,
+        create_event(client, organizer, "Festa", day=11)["id_evento"],
+        1001,
+        11,
     )
     foreign = request_reservation(
         client,
@@ -122,7 +126,9 @@ def test_provider_queue_lists_only_requests_for_own_services(
     assert own["id_reserva"] in provider_ids
     assert foreign["id_reserva"] not in provider_ids
     assert all(item["id_servico"] == 1001 for item in provider_queue.json())
-    assert [item["id_reserva"] for item in other_queue.json()] == [foreign["id_reserva"]]
+    assert [item["id_reserva"] for item in other_queue.json()] == [
+        foreign["id_reserva"]
+    ]
 
 
 def test_provider_queue_filters_by_status(
@@ -131,10 +137,18 @@ def test_provider_queue_filters_by_status(
     organizer = access_token(client, ORGANIZER_EMAIL)
     provider = access_token(client, PROVIDER_EMAIL)
     waiting = request_reservation(
-        client, organizer, create_event(client, organizer, "Aniversário", day=13)["id_evento"], 1001, 13
+        client,
+        organizer,
+        create_event(client, organizer, "Aniversário", day=13)["id_evento"],
+        1001,
+        13,
     )
     analysed = request_reservation(
-        client, organizer, create_event(client, organizer, "Casamento", day=14)["id_evento"], 1001, 14
+        client,
+        organizer,
+        create_event(client, organizer, "Casamento", day=14)["id_evento"],
+        1001,
+        14,
     )
     started = client.post(
         f"/api/reservas/{analysed['id_reserva']}/analise", headers=auth(provider)
@@ -144,7 +158,9 @@ def test_provider_queue_filters_by_status(
     created = {waiting["id_reserva"], analysed["id_reserva"]}
 
     def ids(status: str) -> set[int]:
-        response = client.get("/api/reservas", headers=auth(provider), params={"status": status})
+        response = client.get(
+            "/api/reservas", headers=auth(provider), params={"status": status}
+        )
         assert response.status_code == 200, response.text
         assert all(item["status"] == status for item in response.json())
         return {item["id_reserva"] for item in response.json()} & created
@@ -152,7 +168,10 @@ def test_provider_queue_filters_by_status(
     assert ids("SOLICITADA") == {waiting["id_reserva"]}
     assert ids("EM_ANALISE") == {analysed["id_reserva"]}
     assert ids("CONFIRMADA") == set()
-    everything = {item["id_reserva"] for item in client.get("/api/reservas", headers=auth(provider)).json()}
+    everything = {
+        item["id_reserva"]
+        for item in client.get("/api/reservas", headers=auth(provider)).json()
+    }
     assert created <= everything
     assert (
         client.get(
@@ -168,16 +187,26 @@ def test_provider_detail_shows_event_period_status_and_requester(
     organizer = access_token(client, ORGANIZER_EMAIL)
     provider = access_token(client, PROVIDER_EMAIL)
     reservation = request_reservation(
-        client, organizer, create_event(client, organizer, "Formatura", day=15)["id_evento"], 1001, 15
+        client,
+        organizer,
+        create_event(client, organizer, "Formatura", day=15)["id_evento"],
+        1001,
+        15,
     )
 
-    detail = client.get(f"/api/reservas/{reservation['id_reserva']}", headers=auth(provider))
+    detail = client.get(
+        f"/api/reservas/{reservation['id_reserva']}", headers=auth(provider)
+    )
 
     assert detail.status_code == 200, detail.text
     body = detail.json()
     assert body["nome_evento"] == "Formatura"
-    assert datetime.fromisoformat(body["data_inicio"]) == datetime(2030, 6, 15, 18, tzinfo=UTC)
-    assert datetime.fromisoformat(body["data_fim"]) == datetime(2030, 6, 15, 21, tzinfo=UTC)
+    assert datetime.fromisoformat(body["data_inicio"]) == datetime(
+        2030, 6, 15, 18, tzinfo=UTC
+    )
+    assert datetime.fromisoformat(body["data_fim"]) == datetime(
+        2030, 6, 15, 21, tzinfo=UTC
+    )
     assert body["status"] == "SOLICITADA"
     assert body["nome_solicitante"] == organizer_name(test_settings)
     assert "email" not in body
@@ -196,7 +225,11 @@ def test_other_provider_cannot_open_detail_or_history(
     organizer = access_token(client, ORGANIZER_EMAIL)
     other_provider = register_provider(client)
     reservation = request_reservation(
-        client, organizer, create_event(client, organizer, "Congresso", day=16)["id_evento"], 1001, 16
+        client,
+        organizer,
+        create_event(client, organizer, "Congresso", day=16)["id_evento"],
+        1001,
+        16,
     )
 
     for path in (
@@ -208,7 +241,8 @@ def test_other_provider_cannot_open_detail_or_history(
         assert denied.json()["error"]["code"] == "FORBIDDEN"
     assert (
         client.post(
-            f"/api/reservas/{reservation['id_reserva']}/analise", headers=auth(other_provider)
+            f"/api/reservas/{reservation['id_reserva']}/analise",
+            headers=auth(other_provider),
         ).status_code
         == 403
     )
@@ -220,9 +254,15 @@ def test_provider_queue_persists_after_reload(
     organizer = access_token(client, ORGANIZER_EMAIL)
     provider = access_token(client, PROVIDER_EMAIL)
     reservation = request_reservation(
-        client, organizer, create_event(client, organizer, "Show", day=17)["id_evento"], 1001, 17
+        client,
+        organizer,
+        create_event(client, organizer, "Show", day=17)["id_evento"],
+        1001,
+        17,
     )
-    client.post(f"/api/reservas/{reservation['id_reserva']}/analise", headers=auth(provider))
+    client.post(
+        f"/api/reservas/{reservation['id_reserva']}/analise", headers=auth(provider)
+    )
 
     # Recarregar: nova conexão HTTP e nova sessão, lendo de novo do banco.
     with TestClient(app) as reloaded:

@@ -1246,9 +1246,7 @@ def create_reservation(
 
 
 # Estados aceitos no filtro da fila (?status=).
-RESERVATION_STATUS_PATTERN = (
-    "^(SOLICITADA|EM_ANALISE|APROVADA|CONFIRMADA|RECUSADA|CANCELADA|EXPIRADA|FINALIZADA)$"
-)
+RESERVATION_STATUS_PATTERN = "^(SOLICITADA|EM_ANALISE|APROVADA|CONFIRMADA|RECUSADA|CANCELADA|EXPIRADA|FINALIZADA)$"
 
 
 @app.get("/api/reservas", response_model=list[ReservationResponse])
