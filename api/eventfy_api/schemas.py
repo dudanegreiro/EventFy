@@ -111,7 +111,7 @@ class EventCreate(BaseModel):
 
 class EventUpdate(BaseModel):
     nome: str | None = Field(default=None, min_length=1, max_length=160)
-    descricao: str | None = None
+    descricao: str | None = Field(default=None, max_length=4000)
     data_inicio: datetime | None = None
     data_fim: datetime | None = None
     local: str | None = Field(default=None, min_length=1, max_length=200)

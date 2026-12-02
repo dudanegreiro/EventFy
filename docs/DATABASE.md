@@ -53,6 +53,31 @@ psql -d eventfy_demo -c "SELECT status, count(*) FROM public.reserva GROUP BY st
 
 O resultado esperado é uma reserva em cada estado `APROVADA`, `FINALIZADA` e `SOLICITADA`. O roteiro completo da apresentação está em [`REVIEW-PARCIAL-EVT-08.md`](./REVIEW-PARCIAL-EVT-08.md).
 
+## Backup e rollback operacional
+
+As migrations são incrementais e não devem ser revertidas editando ou removendo versões já aplicadas. Antes de implantar uma versão que altera o esquema, gere e valide um backup customizado:
+
+```powershell
+.\scripts\backup-db.ps1 -Database eventfy -OutputFile .\backups\eventfy-predeploy.dump
+pg_restore --list .\backups\eventfy-predeploy.dump
+```
+
+Para retornar à versão anterior da aplicação, primeiro faça o rollback do código e depois restaure o banco compatível com ela. A restauração substitui objetos do banco indicado; confira o destino e use `-WhatIf` para revisar a ação antes de executá-la:
+
+```powershell
+.\scripts\restore-db.ps1 -Database eventfy -BackupFile .\backups\eventfy-predeploy.dump -WhatIf
+.\scripts\restore-db.ps1 -Database eventfy -BackupFile .\backups\eventfy-predeploy.dump -Confirm
+```
+
+Se o banco foi atualizado e possui objetos novos ligados às tabelas antigas, use `-RecreateSchema` para remover o `public` antes da restauração. Prefira primeiro criar ou apontar para um banco isolado e validar o rollback nele:
+
+```powershell
+$env:PGPASSWORD = 'senha-local'
+.\scripts\restore-db.ps1 -Database eventfy_rollback -BackupFile .\backups\eventfy-predeploy.dump -RecreateSchema -Confirm
+```
+
+Não use `postgres`, `template0` ou `template1` como destino. Mantenha o backup fora do repositório, restrinja seu acesso e forneça a senha por `PGPASSWORD` ou `pgpass`; backups podem conter e-mails e hashes. Valide a restauração em um banco isolado antes de depender dela.
+
 ## Acessar pelo pgAdmin
 
 No pgAdmin, registre um servidor com:

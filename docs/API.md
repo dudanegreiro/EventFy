@@ -15,7 +15,7 @@ pip install -r requirements-dev.txt
 uvicorn eventfy_api.main:app --app-dir api --reload
 ```
 
-O health check fica em `http://127.0.0.1:8000/api/health`. As contas ficticias e suas credenciais locais estao descritas em [`DATABASE.md`](./DATABASE.md).
+O health check fica em `http://127.0.0.1:8000/api/health` e retorna situação da aplicação, versão (`VERSAO_APP`), ambiente (`AMBIENTE`) e conectividade real com o PostgreSQL (`200` com `status: "ok"` ou `503` com `status: "degraded"`). Todas as respostas incluem o cabeçalho `X-Request-ID`, e os logs da aplicação são emitidos em JSON estruturado (`timestamp`, `component`, `level`, `request_id`, `message`) sem senhas, tokens ou dados pessoais, marcando erros críticos com `"alert": true`. As contas ficticias e suas credenciais locais estao descritas em [`DATABASE.md`](./DATABASE.md).
 
 Para desenvolvimento local, a API aceita chamadas do frontend servido em `localhost` ou `127.0.0.1`, nas portas `5500` (servidor estatico) e `5173` (Vite). Se o frontend usar outra origem, ajuste a lista `allow_origins` do `CORSMiddleware` em `api/eventfy_api/main.py` antes de iniciar a API.
 
@@ -47,7 +47,7 @@ Respostas principais:
 | `401` | Credenciais ou token ausentes/invalidos |
 | `403` | Papel ou propriedade nao autorizados |
 | `404` | Recurso inexistente ou nao visivel |
-| `409` | Estado invalido, reserva expirada ou conflito de agenda |
+| `409` | Estado invalido, reserva expirada, conflito de agenda ou e-mail já cadastrado (`EMAIL_ALREADY_REGISTERED`) |
 | `413` | Arquivo acima de 10.000.000 bytes |
 | `415` | Conteudo ou MIME de anexo nao permitido |
 | `422` | Corpo invalido ou regra de periodo/justificativa nao atendida |
@@ -105,11 +105,15 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 | `POST` | `/api/reservas/{id}/confirmacao` | Organizador titular | Confirma aprovacao em ate 48 horas, sob bloqueio transacional da reserva |
 | `POST` | `/api/reservas/{id}/cancelamento` | Organizador titular ou prestador titular | Cancela com justificativa de pelo menos 10 caracteres antes do inicio do evento; prestador somente cancela reservas confirmadas |
 | `POST` | `/api/jobs/reservas/expiracoes` | Administrador | Expira reservas sem resposta ha 48 horas; destinado a uma rotina agendada |
+| `CLI` | `python -m eventfy_api.scheduled_jobs --once` | Processo operacional | Expira SLAs e finaliza reservas confirmadas após `data_fim` |
 | `GET` | `/api/reservas/{id}/historico` | Participante | Consulta transicoes em ordem cronologica |
 
 O servidor valida papel, titularidade, periodo do evento, disponibilidade, estado atual, justificativa, prazo e conflitos. O periodo do evento aceita inicio igual ao fim; os periodos de reserva e disponibilidade exigem fim posterior ao inicio. Eventos com reservas ativas (`SOLICITADA`, `EM_ANALISE`, `APROVADA` ou `CONFIRMADA`) permitem edicao de nome e descricao, mas bloqueiam mudancas de periodo/local e desativacao. A expiracao tambem e verificada ao consultar ou tentar alterar uma reserva. As mutacoes e os respectivos registros de historico usam a mesma transacao PostgreSQL; o pre-bloqueio de agenda referencia diretamente a reserva e e liberado ao cancelar ou expirar. A restricao de exclusao de `reserva` e os bloqueios de linha protegem contra conflitos e requisicoes concorrentes.
 
 Consultas SQL usam parâmetros Psycopg para valores externos; trechos SQL dinâmicos são restritos a predicados internos definidos pelo servidor. Limites de tamanho e formato são aplicados no schema da API e novamente pelo banco quando há restrições. A resposta `422` expõe somente campo, tipo e mensagem da validação, sem repetir o valor recebido ou detalhes internos do banco.
+Consultas SQL usam parâmetros Psycopg para valores externos; trechos SQL dinâmicos são restritos a predicados internos definidos pelo servidor. Limites de tamanho e formato são aplicados no schema da API e novamente pelo banco quando há restrições. A resposta `422` expõe somente campo, tipo e mensagem da validação, sem repetir o valor recebido ou detalhes internos do banco.
+
+Em produção, configure `PYTHONPATH=api` e execute `python -m eventfy_api.scheduled_jobs --once` por um agendador de plataforma a cada minuto, ou mantenha `python -m eventfy_api.scheduled_jobs --interval-seconds 60` como processo dedicado. O job usa lock transacional compartilhado, grava transições no histórico e registra resultado/falhas no log do processo; configure o supervisor para reiniciar o processo após falha.
 
 Filtros de data devem ser enviados juntos e incluir fuso horario. Quando usados, o servico precisa ter um intervalo `DISPONIVEL` que cubra todo o periodo, sem bloqueio manual ou reserva ativa conflitante. A ordenacao por identificador e a paginacao limitada a 100 resultados permitem percorrer catalogos maiores.
 

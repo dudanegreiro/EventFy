@@ -42,3 +42,5 @@ form select{width:100%;padding:14px;border:1px solid #dfe3ea;border-radius:10px;
 .new-event{border:1px solid #dfe3ea;border-radius:12px;background:var(--bg);padding:16px 16px 0;margin-bottom:18px}
 code{background:#eeeaff;padding:2px 6px;border-radius:6px;font-size:13px}
 @media(max-width:520px){header{height:auto;min-height:72px;padding:10px 4%}.brand{font-size:22px}}
+/* Celular: marca e sessão na primeira linha, links de navegação na segunda. */
+@media(max-width:520px){header{flex-wrap:wrap;justify-content:flex-start;column-gap:0;row-gap:0}.header-links{display:contents}.brand{order:0;margin-right:auto}.session-box{order:1}header::after{content:"";order:2;flex-basis:100%;height:0}.header-links>a{order:3;margin-right:14px;padding:6px 0 4px;font-size:15px}}
