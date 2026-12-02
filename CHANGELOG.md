@@ -15,6 +15,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 ### Adicionado
 - EVT-07 (#27) — Login, catálogo paginado, criação de eventos, solicitação, lista e análise de reservas pela interface integrada à API.
 - EVT-10 (#30) — Pipeline de integração contínua (`.github/workflows/ci.yml`) com PostgreSQL 17, runner multiplataforma de migrações (`scripts/db_setup.py`) e especificação do check obrigatório `ci` para proteção da branch `main` em `CONTRIBUTING.md`.
+- EVT-25 (#45) — Testes unitários sem banco para disponibilidade, transições, cancelamento, limites do SLA de 48 horas e política de avaliação; regras puras compartilhadas pela API.
 - EVT-89 (#89) — Bloqueio temporário persistente após cinco falhas consecutivas de login por e-mail, com resposta `429`, `Retry-After` e limpeza do contador após autenticação bem-sucedida.
 - EVT-23 (#43) — `TESTES.md` com a estratégia de testes em quatro níveis, 31 casos nas seis áreas críticas (agenda, autenticação, autorização, estados, anexos e auditoria), omissões deliberadas e dúvidas em aberto.
 - #91 — Testes de valor limite da senha no cadastro (12 caracteres, 72 bytes, senhas com acento e último byte considerado no login), em `tests/test_password_limits.py`, com os casos TC-AUT-06 a TC-AUT-10 em `TESTES.md`; `docs/API.md` passa a informar que o mínimo conta caracteres e o máximo conta bytes.
