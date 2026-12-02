@@ -152,7 +152,7 @@ Fonte: issues #89 a #93 e as revisões dos PRs #78, #79 e #81. Os pontos são es
 
 ### Medição do pagamento das dívidas (#63)
 
-**Método.** Os tempos vêm dos horários do GitHub (criação e atribuição da issue; abertura, revisão e integração do PR) e do registro do trabalho. *Registro* é o intervalo entre o pedido de registro das dívidas (24/11) e a criação das issues; foi feito para as cinco de uma vez (#89 a #93), e o valor por item é a média. *Trabalho* é o intervalo entre o início da tarefa e a abertura do PR. *Lead time* é o intervalo entre a criação e o fechamento da issue. *Retrabalho* é o esforço depois do PR aberto: commits adicionais e pedidos de mudança. Situação em 01/12.
+**Método.** Os tempos vêm dos horários do GitHub (criação e atribuição da issue; abertura, revisão e integração do PR) e do registro do trabalho. *Registro* é o intervalo entre o pedido de registro das dívidas (24/11) e a criação das issues; foi feito para as cinco de uma vez (#89 a #93), e o valor por item é a média. *Trabalho* é o intervalo entre o início da tarefa e a abertura do PR. *Lead time* é o intervalo entre a criação e o fechamento da issue. *Retrabalho* é o esforço depois do PR aberto: commits adicionais e pedidos de mudança. Situação em 02/12.
 
 **#91 (3 pontos), paga em 28 e 29/11 pelo PR #124.**
 
@@ -175,16 +175,31 @@ Fonte: issues #89 a #93 e as revisões dos PRs #78, #79 e #81. Os pontos são es
 |---|---:|---|
 | #92 Testes quebram na segunda execução | 3 | Fechada em 1 d 16 h, corrigida dentro do PR #94; esforço não separável |
 | #93 Fila e detalhe divergem na expiração | 5 | Fechada em 1 d 16 h, corrigida dentro do PR #94; esforço não separável |
-| #89 Login sem limite de tentativas | 5 | Aberta; PR #121 aberto desde 28/11, sem revisão |
-| #90 E-mail repetido sem teste e sem mensagem clara | 3 | Aberta; PR #122 aberto desde 28/11, com mudanças solicitadas |
+| #89 Login sem limite de tentativas | 5 | Fechada em 02/12 pelo PR #121; medida abaixo |
+| #90 E-mail repetido sem teste e sem mensagem clara | 3 | Fechada em 02/12 pelo PR #122; medida abaixo |
+
+**#89 (5 pontos) e #90 (3 pontos), pagas pelo Gustavo nos PRs #121 e #122.**
+
+| Medida | #89 (PR #121) | #90 (PR #122) |
+|---|---|---|
+| Criada até atribuída | 3 d 5 h | 3 d 5 h |
+| Atribuída até PR aberto | 13 min | 14 min |
+| PR aberto até a primeira revisão | 3 d 18 h 35 min | 15 h 59 min |
+| PR aberto até integrado | 4 d 1 h 55 min | 4 d 2 h 46 min |
+| **Retrabalho** | **Nenhum pedido de mudança** | **1 pedido de mudança**, corrigido antes da integração |
+| Tamanho | 5 arquivos, +140/−2 linhas | 4 arquivos, +41/−2 linhas |
+| **Lead time** | **7 d 7 h 30 min** | **7 d 8 h 22 min** |
+
+O tempo de trabalho dessas duas não foi medido: os PRs foram abertos 13 e 14 minutos depois da atribuição, então o trabalho começou antes dela, e não há registro do início. O ramo dos dois PRs foi reescrito antes da integração, por isso o número de commits não serve para contar retrabalho; o pedido de mudança foi contado pelas revisões.
 
 **Leitura.**
 
 1. **A espera domina o tempo.** Os cerca de 29 minutos de esforço medido (registro e pagamento) são cerca de 0,4% do lead time. O resto é espera: 3 d 22 h até o início do trabalho e cerca de 20 h de revisão. A primeira parte inclui 3 d 5 h sem responsável atribuído no GitHub e o restante decorre da minha gestão de tempo, que ficou complicada com o fim do semestre.
 2. **A estimativa não pode ser validada em horas.** O projeto não tem conversão de pontos em horas: só 12 das 48 issues têm pontos e a capacidade da iteração continua a confirmar. A #91, estimada em 3 pontos, levou 23 minutos de trabalho de pagamento (cerca de 29 com o registro) e nenhum retrabalho, mas esse resultado é uma única observação.
 3. **O escopo cresceu além do estimado.** A issue pedia quatro casos de teste; o PR entregou 13 testes, 5 casos em `TESTES.md` e a correção de uma frase de `docs/API.md`, porque o teste existente do limite de 73 caracteres nunca chegava à regra de bytes. Isso é ampliação de escopo, não retrabalho.
+4. **A espera também domina em #89 e #90.** As duas levaram cerca de 7 d 8 h da criação ao fechamento. Desse tempo, 3 d 5 h foram sem responsável e cerca de 4 d com o PR aberto. Na #89, a primeira revisão levou 3 d 18 h. A #89 (5 pontos) mudou mais código que a #90 (3 pontos), +140 contra +41 linhas, o que é coerente com a estimativa relativa, mas o tamanho do PR não mede esforço.
 
-**Limitação.** A origem das dívidas (a revisão dos PRs #78, #79 e #81, em que foram identificadas) não foi medida e não consta no esforço acima. O tempo de trabalho é uma observação isolada, de uma sessão contínua e com os casos de teste já definidos na issue. Não deve ser usado como conversão de pontos em horas nem para prever outras entregas. Para calibrar, cada dívida paga passa a registrar os minutos de trabalho e os pontos, na tabela acima. Os dados de #89 e #90 serão acrescentados quando forem integradas.
+**Limitação.** A origem das dívidas (a revisão dos PRs #78, #79 e #81, em que foram identificadas) não foi medida e não consta no esforço acima. O tempo de trabalho é uma observação isolada, de uma sessão contínua e com os casos de teste já definidos na issue. Não deve ser usado como conversão de pontos em horas nem para prever outras entregas. Para calibrar, cada dívida paga passa a registrar os minutos de trabalho e os pontos, na tabela acima. Em #89 e #90 só há os tempos do GitHub, porque o início do trabalho não foi registrado.
 
 ---
 
@@ -193,3 +208,4 @@ Fonte: issues #89 a #93 e as revisões dos PRs #78, #79 e #81. Os pontos são es
 - **2026-11-24:** criação, com o replanejamento até 03/12, o plano da Iteração 2 e a retrospectiva da Iteração 1. Autora: Thalita Menezes (@thalist).
 - **2026-11-24:** registro das dívidas técnicas e defeitos das revisões (#89 a #93), com estimativa em pontos. Autora: Thalita Menezes (@thalist).
 - **2026-12-01:** medição do pagamento das dívidas técnicas (#63), com a linha do tempo da #91 e a situação de #89 a #93. Autora: Thalita Menezes (@thalist).
+- **2026-12-02:** medição de #89 e #90, integradas pelos PRs #121 e #122. Autora: Thalita Menezes (@thalist).
