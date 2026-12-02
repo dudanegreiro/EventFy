@@ -1,11 +1,11 @@
-import io
-from math import ceil
+import logging
+import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from pathlib import Path
+from math import ceil
+from time import perf_counter
 from typing import Any
 from uuid import UUID, uuid4
-import zipfile
 
 import psycopg
 from fastapi import Depends, FastAPI, File, Query, Request, UploadFile
@@ -14,6 +14,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from psycopg.errors import ExclusionViolation, ForeignKeyViolation, UniqueViolation
 
+from eventfy_api.attachments import (
+    MAX_ATTACHMENT_BYTES,
+    delete_stored_file,
+    resolve_attachment_path,
+    save_attachment_bytes,
+    validate_attachment_upload,
+)
 from eventfy_api.config import Settings, get_settings
 from eventfy_api.database import get_connection
 from eventfy_api.domain import (
@@ -25,6 +32,12 @@ from eventfy_api.domain import (
     service_period_is_available,
 )
 from eventfy_api.errors import ApiError, error_response
+from eventfy_api.observability import (
+    REQUEST_ID_CTX,
+    configure_logging,
+    log_critical_alert,
+    normalize_request_id,
+)
 from eventfy_api.schemas import (
     AvailabilityCreate,
     CancellationResponse,
@@ -49,11 +62,14 @@ from eventfy_api.schemas import (
 )
 from eventfy_api.security import create_access_token, get_current_user, require_role
 
+configure_logging()
+http_logger = logging.getLogger("eventfy.http")
+health_logger = logging.getLogger("eventfy.health")
 USER_EMAIL_UNIQUE_CONSTRAINT = "usuario_email_lower_uk"
 
 app = FastAPI(
     title="EventFy API",
-    version="0.1.0",
+    version=os.getenv("VERSAO_APP", "0.2.0"),
     description="API REST para catalogo, eventos e fluxo principal de reservas.",
 )
 app.add_middleware(
@@ -69,20 +85,41 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MAX_ATTACHMENT_BYTES = 10_000_000
+
+@app.middleware("http")
+async def observability_middleware(request: Request, call_next):
+    request_id = normalize_request_id(request.headers.get("X-Request-ID"), uuid4().hex)
+    request.state.request_id = request_id
+    token = REQUEST_ID_CTX.set(request_id)
+    started = perf_counter()
+    try:
+        response = await call_next(request)
+    finally:
+        REQUEST_ID_CTX.reset(token)
+
+    duration_ms = round((perf_counter() - started) * 1000, 2)
+    response.headers["X-Request-ID"] = request_id
+    extra = {
+        "event": "http_request",
+        "request_id": request_id,
+        "method": request.method,
+        "path": request.url.path,
+        "status_code": response.status_code,
+        "duration_ms": duration_ms,
+    }
+    if response.status_code >= 500:
+        extra["alert"] = True
+        http_logger.error("Requisicao finalizada com erro de servidor.", extra=extra)
+    elif response.status_code >= 400:
+        http_logger.warning("Requisicao recusada ou invalida.", extra=extra)
+    else:
+        http_logger.info("Requisicao processada.", extra=extra)
+    return response
+
+
 LOGIN_MAX_FAILED_ATTEMPTS = 5
 LOGIN_FAILURE_WINDOW = timedelta(minutes=15)
 LOGIN_LOCKOUT_DURATION = timedelta(minutes=15)
-ATTACHMENT_TYPES = {
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-    ".pdf": "application/pdf",
-    ".docx": (
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    ),
-}
 
 
 @app.exception_handler(ApiError)
@@ -117,9 +154,62 @@ async def handle_validation_error(
     )
 
 
+@app.exception_handler(Exception)
+async def handle_unexpected_error(
+    request: Request,
+    exception: Exception,
+) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", None) or normalize_request_id(
+        request.headers.get("X-Request-ID"), uuid4().hex
+    )
+    log_critical_alert(
+        http_logger,
+        event="unhandled_exception",
+        message=f"Erro interno nao tratado em {request.method} {request.url.path}.",
+        error_type=type(exception).__name__,
+        error_code="INTERNAL_ERROR",
+        request_id=request_id,
+    )
+    return JSONResponse(
+        status_code=500,
+        content=error_response("INTERNAL_ERROR", "Erro interno inesperado."),
+        headers={"X-Request-ID": request_id},
+    )
+
+
 @app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health(
+    settings: Settings = Depends(get_settings),
+) -> JSONResponse:
+    try:
+        with psycopg.connect(settings.url_do_banco, connect_timeout=3) as conn:
+            conn.execute("SELECT 1").fetchone()
+    except psycopg.Error as exc:
+        log_critical_alert(
+            health_logger,
+            event="database_unavailable",
+            message="Falha de conectividade com o PostgreSQL no health check.",
+            error_type=type(exc).__name__,
+            error_code="DATABASE_UNAVAILABLE",
+        )
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "degraded",
+                "version": settings.versao_app,
+                "environment": settings.ambiente,
+                "database": "unavailable",
+            },
+        )
+    return JSONResponse(
+        status_code=200,
+        content={
+            "status": "ok",
+            "version": settings.versao_app,
+            "environment": settings.ambiente,
+            "database": "ok",
+        },
+    )
 
 
 @app.post("/api/auth/login", response_model=TokenResponse)
@@ -334,40 +424,6 @@ def _owned_service(
     if service["id_prestador"] != user["id_usuario"]:
         raise ApiError(403, "FORBIDDEN", "Voce nao e titular deste servico.")
     return service
-
-
-def _detect_attachment_type(filename: str, content: bytes) -> str | None:
-    if filename.rsplit(".", 1)[-1].lower() not in {
-        extension.removeprefix(".") for extension in ATTACHMENT_TYPES
-    }:
-        return None
-
-    extension = Path(filename).suffix.lower()
-    if content.startswith(b"\xff\xd8\xff"):
-        detected = "image/jpeg"
-    elif content.startswith(b"\x89PNG\r\n\x1a\n"):
-        detected = "image/png"
-    elif (
-        len(content) >= 12 and content.startswith(b"RIFF") and content[8:12] == b"WEBP"
-    ):
-        detected = "image/webp"
-    elif content.startswith(b"%PDF-"):
-        detected = "application/pdf"
-    elif zipfile.is_zipfile(io.BytesIO(content)):
-        try:
-            with zipfile.ZipFile(io.BytesIO(content)) as archive:
-                names = set(archive.namelist())
-        except zipfile.BadZipFile:
-            return None
-        if {"[Content_Types].xml", "word/document.xml"}.issubset(names):
-            detected = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        else:
-            return None
-    else:
-        return None
-    if ATTACHMENT_TYPES.get(extension) != detected:
-        return None
-    return detected
 
 
 @app.get("/api/servicos", response_model=list[PublicService])
@@ -741,39 +797,13 @@ def upload_service_file(
             "Anexos nao podem ser alterados enquanto houver reservas ativas.",
         )
 
-    filename = Path(file.filename or "").name
-    if not filename or len(filename) > 255:
-        raise ApiError(422, "INVALID_FILE_NAME", "Nome do arquivo invalido.")
     content = file.file.read(MAX_ATTACHMENT_BYTES + 1)
-    if not content:
-        raise ApiError(422, "EMPTY_FILE", "O arquivo enviado esta vazio.")
-    if len(content) > MAX_ATTACHMENT_BYTES:
-        raise ApiError(
-            413,
-            "FILE_TOO_LARGE",
-            "O tamanho maximo permitido por arquivo e 10.000.000 bytes.",
-        )
-
-    detected_type = _detect_attachment_type(filename, content)
-    if detected_type is None or file.content_type != detected_type:
-        raise ApiError(
-            415,
-            "UNSUPPORTED_FILE_TYPE",
-            "Envie JPEG, PNG, WebP, PDF ou DOCX com tipo MIME correspondente ao conteudo.",
-        )
+    filename, detected_type = validate_attachment_upload(
+        file.filename, file.content_type, content
+    )
 
     file_key = uuid4()
-    file_path = settings.local_dos_arquivos / str(file_key)
-    try:
-        file_path.parent.mkdir(parents=True, exist_ok=True)
-        with file_path.open("xb") as stored_file:
-            stored_file.write(content)
-    except OSError as exception:
-        raise ApiError(
-            500,
-            "FILE_STORAGE_ERROR",
-            "Nao foi possivel armazenar o arquivo.",
-        ) from exception
+    file_path = save_attachment_bytes(settings.local_dos_arquivos, file_key, content)
 
     file_url = f"/api/arquivos/{file_key}"
     try:
@@ -796,7 +826,7 @@ def upload_service_file(
         ).fetchone()
         connection.commit()
     except psycopg.Error:
-        file_path.unlink(missing_ok=True)
+        delete_stored_file(file_path)
         raise
     return metadata
 
@@ -818,7 +848,7 @@ def download_service_file(
     ).fetchone()
     if file_record is None:
         raise ApiError(404, "FILE_NOT_FOUND", "Arquivo nao encontrado.")
-    file_path = settings.local_dos_arquivos / str(file_key)
+    file_path = resolve_attachment_path(settings.local_dos_arquivos, file_key)
     if not file_path.is_file():
         raise ApiError(404, "FILE_NOT_FOUND", "Arquivo nao encontrado.")
     return FileResponse(
@@ -1538,7 +1568,9 @@ def reservation_history(
 
 
 @app.exception_handler(UniqueViolation)
-async def handle_unique_violation(_: Request, exception: UniqueViolation) -> JSONResponse:
+async def handle_unique_violation(
+    _: Request, exception: UniqueViolation
+) -> JSONResponse:
     if getattr(exception.diag, "constraint_name", None) == USER_EMAIL_UNIQUE_CONSTRAINT:
         return JSONResponse(
             status_code=409,

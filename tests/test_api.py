@@ -30,7 +30,13 @@ def isolate_integration_case(test_settings: Settings) -> None:
 
 
 def test_health_and_public_catalog(client: TestClient) -> None:
-    assert client.get("/api/health").json() == {"status": "ok"}
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    health_body = health.json()
+    assert health_body["status"] == "ok"
+    assert health_body["database"] == "ok"
+    assert health_body["version"]
+    assert health.headers["X-Request-ID"]
 
     response = client.get("/api/servicos", params={"categoria": "alimentacao"})
 
@@ -356,6 +362,8 @@ def test_registration_rejects_duplicate_email_ignoring_case_and_whitespace(
         "code": "EMAIL_ALREADY_REGISTERED",
         "message": "Este e-mail já está cadastrado.",
     }
+
+
 def test_login_blocks_email_after_five_consecutive_failures(
     client: TestClient,
     test_settings: Settings,
