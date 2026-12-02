@@ -18,9 +18,7 @@ from eventfy_api.attachments import (
 from eventfy_api.errors import ApiError
 
 
-DOCX_MIME = (
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-)
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 def _make_minimal_docx() -> bytes:
