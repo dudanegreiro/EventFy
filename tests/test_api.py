@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from threading import Barrier
 from time import perf_counter
 from uuid import uuid4
@@ -959,6 +959,63 @@ def test_cancellation_after_event_start_is_rejected(
 
     assert cancelled.status_code == 409
     assert cancelled.json()["error"]["code"] == "CANCELLATION_WINDOW_CLOSED"
+
+
+def test_custom_expiration_cutover_preserves_legacy_contracts(
+    client: TestClient,
+    service_availability: None,
+    test_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    organizer_token = access_token(client, ORGANIZER_EMAIL)
+    organizer_headers = {"Authorization": f"Bearer {organizer_token}"}
+    cutover = datetime(2030, 1, 1, tzinfo=timezone.utc)
+    test_settings.prazo_expiracao_reserva_horas = 72
+    test_settings.prazo_expiracao_apos = cutover
+
+    reservation_ids = []
+    for day, created_at in (
+        (17, cutover - timedelta(microseconds=1)),
+        (18, cutover),
+    ):
+        event = create_event(client, organizer_token, f"Prazo {day}", day=day)
+        created = client.post(
+            "/api/reservas",
+            headers=organizer_headers,
+            json={
+                "id_evento": event["id_evento"],
+                "id_servico": 1001,
+                "data_inicio": f"2030-06-{day:02d}T18:00:00Z",
+                "data_fim": f"2030-06-{day:02d}T21:00:00Z",
+            },
+        )
+        assert created.status_code == 201, created.text
+        reservation_id = created.json()["id_reserva"]
+        reservation_ids.append(reservation_id)
+        with psycopg.connect(test_settings.url_do_banco) as connection:
+            connection.execute(
+                "UPDATE public.reserva SET criado_em = %s WHERE id_reserva = %s",
+                (created_at, reservation_id),
+            )
+
+    admin_headers = {
+        "Authorization": f"Bearer {access_token(client, ADMIN_EMAIL)}"
+    }
+    real_datetime = datetime
+
+    class BoundaryDateTime(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cutover + timedelta(hours=49)
+
+    monkeypatch.setattr("eventfy_api.main.datetime", BoundaryDateTime)
+    expired = client.post(
+        "/api/jobs/reservas/expiracoes",
+        headers=admin_headers,
+    )
+    assert expired.status_code == 200, expired.text
+    assert reservation_ids[0] in expired.json()["reservas_expiradas"]
+    assert reservation_ids[1] not in expired.json()["reservas_expiradas"]
 
 
 def test_expiration_job_expires_each_unanswered_stage(

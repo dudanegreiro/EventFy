@@ -54,6 +54,22 @@ def test_contract_created_at_cutover_uses_new_deadline() -> None:
 
 @pytest.mark.parametrize(
     "elapsed_hours,expected",
+    [(72 - 1 / 3600, False), (72, True), (72 + 1 / 3600, True)],
+)
+def test_configured_expiration_boundary(elapsed_hours: float, expected: bool) -> None:
+    entered_at = datetime(2026, 2, 1, tzinfo=timezone.utc)
+
+    assert reservation_is_expired(
+        entered_at + timedelta(hours=elapsed_hours),
+        entered_at,
+        72,
+        contract_created_at=entered_at,
+        effective_at=entered_at,
+    ) is expected
+
+
+@pytest.mark.parametrize(
+    "elapsed_hours,expected",
     [(48 - 1 / 3600, False), (48, True), (48 + 1 / 3600, True)],
 )
 def test_legacy_expiration_boundary(elapsed_hours: float, expected: bool) -> None:

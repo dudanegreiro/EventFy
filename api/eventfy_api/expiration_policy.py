@@ -12,6 +12,8 @@ def reservation_expiration_hours(
 ) -> int:
     if configured_hours < 1:
         raise ValueError("configured_hours must be positive")
+    # Keep existing contracts on the historical SLA; opt new contracts in at
+    # an explicit UTC cutover so a deployment never silently changes deadlines.
     if (
         effective_at is None
         or contract_created_at is None
