@@ -362,6 +362,8 @@ def test_registration_rejects_duplicate_email_ignoring_case_and_whitespace(
         "code": "EMAIL_ALREADY_REGISTERED",
         "message": "Este e-mail já está cadastrado.",
     }
+
+
 def test_login_blocks_email_after_five_consecutive_failures(
     client: TestClient,
     test_settings: Settings,
@@ -554,17 +556,18 @@ def test_moderation_deactivates_provider_services_and_revokes_sessions(
     assert deactivated.status_code == 200, deactivated.text
 
     assert client.get("/api/servicos/1001").status_code == 404
-    assert client.get(
-        "/api/prestador/servicos",
-        headers=provider_headers,
-    ).status_code == 401
+    assert (
+        client.get(
+            "/api/prestador/servicos",
+            headers=provider_headers,
+        ).status_code
+        == 401
+    )
 
     event = create_event(client, access_token(client, ORGANIZER_EMAIL), "Moderacao")
     denied = client.post(
         "/api/reservas",
-        headers={
-            "Authorization": f"Bearer {access_token(client, ORGANIZER_EMAIL)}"
-        },
+        headers={"Authorization": f"Bearer {access_token(client, ORGANIZER_EMAIL)}"},
         json={
             "id_evento": event["id_evento"],
             "id_servico": 1001,
