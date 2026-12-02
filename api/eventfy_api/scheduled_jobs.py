@@ -7,14 +7,14 @@ import time
 import psycopg
 from psycopg.rows import dict_row
 
-from eventfy_api.config import get_settings
+from eventfy_api.config import Settings, get_settings
 
 logger = logging.getLogger("eventfy.jobs")
 JOB_LOCK_ID = 714_020_038
 
 
-def run_once() -> dict[str, list[int]]:
-    settings = get_settings()
+def run_once(settings: Settings | None = None) -> dict[str, list[int]]:
+    settings = settings or get_settings()
     with psycopg.connect(settings.url_do_banco, row_factory=dict_row) as connection:
         with connection.transaction():
             locked = connection.execute(
@@ -26,7 +26,11 @@ def run_once() -> dict[str, list[int]]:
 
             from eventfy_api.main import _expire_overdue_reservations
 
-            expired = _expire_overdue_reservations(connection, skip_locked=True)
+            expired = _expire_overdue_reservations(
+                connection,
+                settings,
+                skip_locked=True,
+            )
             completed = connection.execute(
                 """
                 SELECT r.id_reserva
