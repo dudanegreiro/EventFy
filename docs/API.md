@@ -48,6 +48,7 @@ Respostas principais:
 | `403` | Papel ou propriedade nao autorizados |
 | `404` | Recurso inexistente ou nao visivel |
 | `409` | Estado invalido, reserva expirada, conflito de agenda ou e-mail já cadastrado (`EMAIL_ALREADY_REGISTERED`) |
+| `409` | Estado invalido, reserva expirada, conflito de agenda, acao administrativa sem efeito ou e-mail já cadastrado (`EMAIL_ALREADY_REGISTERED`) |
 | `413` | Arquivo acima de 10.000.000 bytes |
 | `415` | Conteudo ou MIME de anexo nao permitido |
 | `422` | Corpo invalido ou regra de periodo/justificativa nao atendida |
@@ -81,8 +82,13 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 | `POST` | `/api/auth/register` | Publico | Cria conta de organizador ou prestador |
 | `POST` | `/api/auth/login` | Publico | Emite token Bearer |
 | `POST` | `/api/auth/logout` | Autenticado | Revoga a sessao do token enviado |
-| `GET` | `/api/servicos` | Publico | Busca servicos ativos por `termo`, `categoria`, `preco_minimo`, `preco_maximo`, `localizacao` e periodo (`data_inicio` + `data_fim`); suporta paginacao `limit`/`offset` |
-| `GET` | `/api/servicos/{id}` | Publico | Consulta um servico ativo |
+| `GET` | `/api/admin/usuarios` | Administrador | Lista contas para gerenciamento, com paginacao |
+| `PATCH` | `/api/admin/usuarios/{id}/status` | Administrador | Desativa ou reativa uma conta; exige `ativo` e `motivo` |
+| `GET` | `/api/admin/servicos` | Administrador | Lista publicacoes incluindo estado ativo e visibilidade |
+| `PATCH` | `/api/admin/servicos/{id}/visibilidade` | Administrador | Oculta ou restaura a publicacao; exige `visivel_catalogo` e `motivo` |
+| `GET` | `/api/admin/moderacoes` | Administrador | Consulta o registro imutavel de acoes de moderacao, com paginacao |
+| `GET` | `/api/servicos` | Publico | Busca servicos ativos e visiveis por `termo`, `categoria`, `preco_minimo`, `preco_maximo`, `localizacao` e periodo (`data_inicio` + `data_fim`); suporta paginacao `limit`/`offset` |
+| `GET` | `/api/servicos/{id}` | Publico | Consulta um servico ativo e visivel |
 | `POST` | `/api/servicos` | Prestador | Cadastra servico proprio com preco e localizacao |
 | `GET` | `/api/prestador/servicos` | Prestador | Lista servicos proprios ativos e inativos |
 | `PATCH` | `/api/servicos/{id}` | Prestador titular | Atualiza dados descritivos; preco/localizacao ficam protegidos por reserva ativa |
@@ -91,7 +97,7 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 | `GET` | `/api/servicos/{id}/disponibilidades` | Prestador titular | Lista periodos de disponibilidade e bloqueios proprios |
 | `DELETE` | `/api/servicos/{id}/disponibilidades/{availability_id}` | Prestador titular | Desativa periodo de disponibilidade |
 | `POST` | `/api/servicos/{id}/arquivos` | Prestador titular | Armazena JPEG/PNG/WebP/PDF/DOCX de ate 10.000.000 bytes |
-| `GET` | `/api/arquivos/{uuid}` | Publico | Baixa anexo ativo de servico ativo |
+| `GET` | `/api/arquivos/{uuid}` | Publico | Baixa anexo ativo de servico ativo e visivel |
 | `DELETE` | `/api/servicos/{id}/arquivos/{file_id}` | Prestador titular | Desativa logicamente anexo proprio |
 | `POST` | `/api/eventos` | Organizador | Cria evento proprio |
 | `GET` | `/api/eventos` | Organizador | Lista eventos proprios |
@@ -110,6 +116,8 @@ O servidor valida papel, titularidade, periodo do evento, disponibilidade, estad
 
 Consultas SQL usam parâmetros Psycopg para valores externos; trechos SQL dinâmicos são restritos a predicados internos definidos pelo servidor. Limites de tamanho e formato são aplicados no schema da API e novamente pelo banco quando há restrições. A resposta `422` expõe somente campo, tipo e mensagem da validação, sem repetir o valor recebido ou detalhes internos do banco.
 Consultas SQL usam parâmetros Psycopg para valores externos; trechos SQL dinâmicos são restritos a predicados internos definidos pelo servidor. Limites de tamanho e formato são aplicados no schema da API e novamente pelo banco quando há restrições. A resposta `422` expõe somente campo, tipo e mensagem da validação, sem repetir o valor recebido ou detalhes internos do banco.
+
+As rotas administrativas requerem papel `ADMINISTRADOR`; os demais papeis recebem `403`. Acoes exigem motivo e gravam ator, alvo, operacao, instante e motivo em `historico_moderacao`, cuja trilha e imutavel. Desativar uma conta revoga suas sessoes. A ultima conta administradora ativa e a propria conta do administrador autenticado nao podem ser desativadas. Ocultar uma publicacao altera `visivel_catalogo`, separado do estado ativo do prestador; a publicacao deixa de aparecer no catalogo, detalhe, downloads e novas reservas. Nenhuma dessas operacoes altera ou cancela reservas existentes.
 
 Em produção, configure `PYTHONPATH=api` e execute `python -m eventfy_api.scheduled_jobs --once` por um agendador de plataforma a cada minuto, ou mantenha `python -m eventfy_api.scheduled_jobs --interval-seconds 60` como processo dedicado. O job usa lock transacional compartilhado, grava transições no histórico e registra resultado/falhas no log do processo; configure o supervisor para reiniciar o processo após falha.
 
