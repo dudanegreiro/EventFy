@@ -49,6 +49,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - EVT-22 (#42) — Registro da inspeção formal dos requisitos, com papéis, achados classificados, retrabalho, recheck e rastreabilidade.
 - Documentação institucional, tema e papéis da equipe; arquivos de ambiente e instruções de Git.
 - Guia de navegação do protótipo e documentação das limitações da demonstração estática.
+- EVT-39 (#59) — Manual de operação (`docs/OPERACAO.md`) atualizado com o health check que consulta o banco (`200`/`503`), as variáveis `AMBIENTE`, `VERSAO_APP` e `NIVEL_LOG`, os logs JSON com `X-Request-ID` e alertas, o bloqueio de login e como liberar uma conta, a migração V7 e os ambientes e a plataforma já definidos.
 - Cabeçalho do protótipo organizado em duas linhas em telas de até 520 px: marca e sessão na primeira, links de navegação na segunda (RNF-04).
 
 ### Preparação da versão
