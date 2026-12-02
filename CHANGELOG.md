@@ -13,6 +13,8 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 > Rascunho de release; nenhuma tag é criada por esta alteração.
 
 ### Adicionado
+- EVT-37 (#57) — Health check em `/api/health` retornando situação, versão (`VERSAO_APP`), ambiente e conectividade real com o PostgreSQL (`200`/`503`), cabeçalho `X-Request-ID` e logs JSON estruturados sem dados pessoais com alertas verificáveis para erros críticos (`api/eventfy_api/observability.py` e `tests/test_observability.py`).
+- EVT-34 (#54) — Escolha da plataforma de implantação PaaS (Render), matriz comparativa de alternativas descartadas, cobertura de banco/storage/jobs/variáveis, URLs e `ADR-05` registrados em `docs/PLATAFORMA-IMPLANTACAO.md` e `ARQUITETURA.md`.
 - EVT-33 (#53) — Definição dos ambientes de desenvolvimento, homologação e produção, paridade de código/dados sintéticos e matriz de variáveis por ambiente em `docs/AMBIENTES.md`.
 - EVT-27 (#47) — Configuração de formatador, linter (`ruff`), build reproduzível e relatório de cobertura (`pytest-cov`) em `pyproject.toml`, `scripts/check.ps1` e `.github/workflows/quality.yml`, com justificativa de áreas sem cobertura em `TESTES.md` e comandos no `README.md`.
 - EVT-07 (#27) — Login, catálogo paginado, criação de eventos, solicitação, lista e análise de reservas pela interface integrada à API.
