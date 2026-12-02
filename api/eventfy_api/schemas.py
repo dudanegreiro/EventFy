@@ -239,6 +239,8 @@ class ReservationResponse(BaseModel):
     observacao: str | None = None
     motivo_recusa: str | None = None
     criado_em: datetime
+    nome_evento: str | None = None
+    nome_solicitante: str | None = None
 
 
 class TransitionResponse(BaseModel):

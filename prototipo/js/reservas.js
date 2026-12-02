@@ -55,24 +55,22 @@
     return services;
   }
 
-  /*
-   * Nome do evento. Só o organizador pode listar eventos na API; para o
-   * prestador, a reserva traz apenas o número do evento.
-   */
-  async function eventLabel(reservation, role) {
-    if (role === 'ORGANIZADOR') {
-      try {
-        const events = await api.apiFetch('/api/eventos');
-        const event = events.find(item => item.id_evento === reservation.id_evento);
-        if (event) {
-          return event.nome;
-        }
-      } catch (error) {
-        // Cai no número do evento.
-      }
-    }
-    return `Evento ${reservation.id_evento}`;
+  /* A API devolve o nome do evento para as duas partes da reserva. */
+  function eventLabel(reservation) {
+    return reservation.nome_evento || `Evento ${reservation.id_evento}`;
   }
+
+  /* Rótulos dos estados no filtro da lista. */
+  const STATUS_FILTER_LABELS = {
+    SOLICITADA: 'Solicitada',
+    EM_ANALISE: 'Em análise',
+    APROVADA: 'Aprovada',
+    CONFIRMADA: 'Confirmada',
+    RECUSADA: 'Recusada',
+    CANCELADA: 'Cancelada',
+    EXPIRADA: 'Expirada',
+    FINALIZADA: 'Finalizada'
+  };
 
   /* ---------- reservas.html: lista ---------- */
 
@@ -89,9 +87,19 @@
     pill.textContent = reservation.status;
     item.appendChild(pill);
 
+    const event = document.createElement('p');
+    event.textContent = `Evento: ${eventLabel(reservation)}`;
+    item.appendChild(event);
+
     const period = document.createElement('p');
     period.textContent = `Período: ${formatPeriod(reservation)}`;
     item.appendChild(period);
+
+    if (role === 'PRESTADOR' && reservation.nome_solicitante) {
+      const requester = document.createElement('p');
+      requester.textContent = `Solicitante: ${reservation.nome_solicitante}`;
+      item.appendChild(requester);
+    }
 
     if (reservation.observacao) {
       const note = document.createElement('p');
@@ -153,21 +161,52 @@
     byId('list-eyebrow').textContent = isProvider ? 'PRESTADOR' : 'ORGANIZADOR';
     byId('new-reservation').hidden = isProvider;
 
-    try {
-      const reservations = await api.apiFetch('/api/reservas');
-      const services = await loadServices(reservations.map(item => item.id_servico));
-      list.replaceChildren(...reservations.map(reservation => buildReservationItem(
-        reservation,
-        services.get(reservation.id_servico),
-        session.role,
-        text => showMessage(error, text)
-      )));
-      empty.hidden = reservations.length > 0;
-    } catch (failure) {
-      showMessage(error, failure.message);
-    } finally {
-      loading.hidden = true;
+    /*
+     * Filtro por estado. O valor fica na URL (?status=) para que recarregar a
+     * página mantenha o filtro; quem filtra é a API.
+     */
+    const filter = byId('status-filter');
+    const params = new URLSearchParams(window.location.search);
+    const chosen = params.get('status');
+    filter.value = STATUS_FILTER_LABELS[chosen] ? chosen : '';
+    filter.addEventListener('change', () => {
+      const next = new URLSearchParams(window.location.search);
+      if (filter.value) {
+        next.set('status', filter.value);
+      } else {
+        next.delete('status');
+      }
+      const query = next.toString();
+      window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname);
+      loadList();
+    });
+
+    async function loadList() {
+      loading.hidden = false;
+      error.hidden = true;
+      empty.hidden = true;
+      try {
+        const reservations = await api.apiFetch('/api/reservas', { query: { status: filter.value } });
+        const services = await loadServices(reservations.map(item => item.id_servico));
+        list.replaceChildren(...reservations.map(reservation => buildReservationItem(
+          reservation,
+          services.get(reservation.id_servico),
+          session.role,
+          text => showMessage(error, text)
+        )));
+        empty.textContent = filter.value
+          ? `Nenhuma reserva no estado "${STATUS_FILTER_LABELS[filter.value]}".`
+          : 'Nenhuma reserva por aqui ainda. Para criar uma, escolha um serviço no catálogo.';
+        empty.hidden = reservations.length > 0;
+      } catch (failure) {
+        list.replaceChildren();
+        showMessage(error, failure.message);
+      } finally {
+        loading.hidden = true;
+      }
     }
+
+    await loadList();
   }
 
   /* ---------- em-analise.html: análise pelo prestador ---------- */
@@ -220,6 +259,7 @@
     function showReservation(reservation, service) {
       byId('summary-service').textContent = service ? service.nome : `Serviço ${reservation.id_servico}`;
       byId('summary-event').textContent = eventName;
+      byId('summary-requester').textContent = reservation.nome_solicitante || '—';
       byId('summary-start').textContent = dateTime.format(new Date(reservation.data_inicio));
       byId('summary-end').textContent = dateTime.format(new Date(reservation.data_fim));
       byId('summary-observation').textContent = reservation.observacao || 'Nenhuma';
@@ -237,7 +277,7 @@
     try {
       reservation = await api.apiFetch(`/api/reservas/${reservationId}`);
       service = await api.apiFetch(`/api/servicos/${reservation.id_servico}`, { auth: false });
-      eventName = await eventLabel(reservation, session.role);
+      eventName = eventLabel(reservation);
     } catch (failure) {
       showProblem(failure.status === 404
         ? 'Esta reserva não existe ou não está ligada à sua conta.'
@@ -347,7 +387,7 @@
     try {
       reservation = await api.apiFetch(`/api/reservas/${reservationId}`);
       service = await api.apiFetch(`/api/servicos/${reservation.id_servico}`, { auth: false });
-      eventName = await eventLabel(reservation, session.role);
+      eventName = eventLabel(reservation);
     } catch (failure) {
       showProblem(failure.status === 404
         ? 'Esta reserva não existe ou não está ligada à sua conta.'
