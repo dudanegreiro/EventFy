@@ -85,7 +85,7 @@
 
     const pill = document.createElement('span');
     pill.className = 'status-pill';
-    pill.textContent = reservation.status;
+    api.showStatus(pill, reservation.status);
     item.appendChild(pill);
 
     const event = document.createElement('p');
@@ -270,7 +270,7 @@
       byId('summary-start').textContent = dateTime.format(new Date(reservation.data_inicio));
       byId('summary-end').textContent = dateTime.format(new Date(reservation.data_fim));
       byId('summary-observation').textContent = reservation.observacao || 'Nenhuma';
-      byId('summary-status').textContent = reservation.status;
+      api.showStatus(byId('summary-status'), reservation.status);
       byId('status-text').textContent = STATUS_TEXT[reservation.status] || '';
       byId('refusal-box').hidden = !(reservation.status === 'RECUSADA' && reservation.motivo_recusa);
       byId('refusal-reason').textContent = reservation.motivo_recusa || '';
@@ -407,7 +407,7 @@
 
     if (reservation.status !== expected) {
       const page = STATUS_PAGES[reservation.status];
-      showProblem(`Esta reserva está no estado ${reservation.status}, e não em ${expected}. `
+      showProblem(`Esta reserva está no estado ${api.statusLabel(reservation.status)}, e não em ${api.statusLabel(expected)}. `
         + (page ? 'Abra-a pela lista de reservas para ver a tela do estado atual.' : ''));
       return;
     }
@@ -417,7 +417,7 @@
     byId('summary-start').textContent = dateTime.format(new Date(reservation.data_inicio));
     byId('summary-end').textContent = dateTime.format(new Date(reservation.data_fim));
     byId('summary-observation').textContent = reservation.observacao || 'Nenhuma';
-    byId('summary-status').textContent = reservation.status;
+    api.showStatus(byId('summary-status'), reservation.status);
     byId('history-link').href = `historico.html?reserva=${encodeURIComponent(reservation.id_reserva)}`;
 
     const refusalBox = byId('refusal-box');
@@ -508,7 +508,7 @@
       reservation = await api.apiFetch(`/api/reservas/${reservationId}`);
       const service = await api.apiFetch(`/api/servicos/${reservation.id_servico}`, { auth: false });
       byId('cancellation-context').textContent =
-        `${service.nome} · ${reservation.status} · ${api.roleLabel(session.role)}`;
+        `${service.nome} · ${api.statusLabel(reservation.status)} · ${api.roleLabel(session.role)}`;
     } catch (failure) {
       showProblem(failure.status === 404
         ? 'Esta reserva não existe ou não está ligada à sua conta.'
@@ -557,8 +557,8 @@
 
     const title = document.createElement('h2');
     title.textContent = entry.status_anterior
-      ? `${entry.status_anterior} → ${entry.status_novo}`
-      : `Início → ${entry.status_novo}`;
+      ? `${api.statusLabel(entry.status_anterior)} → ${api.statusLabel(entry.status_novo)}`
+      : `Início → ${api.statusLabel(entry.status_novo)}`;
     item.appendChild(title);
 
     const details = document.createElement('p');
@@ -612,7 +612,7 @@
       ]);
       const service = await api.apiFetch(`/api/servicos/${reservation.id_servico}`, { auth: false });
 
-      byId('history-context').textContent = `${service.nome} · Estado atual: ${reservation.status}`;
+      byId('history-context').textContent = `${service.nome} · Estado atual: ${api.statusLabel(reservation.status)}`;
       byId('history-list').replaceChildren(...entries.map(buildHistoryEntry));
       const page = STATUS_PAGES[reservation.status];
       byId('history-back').href = page

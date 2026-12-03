@@ -16,7 +16,8 @@
   const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   const ICONS = [
     ['som', '🔊'], ['ilumin', '🔊'], ['espaco', '🏛️'],
-    ['equipe', '👥'], ['aliment', '🍽️'], ['buffet', '🍽️']
+    ['equipe', '👥'], ['aliment', '🍽️'], ['buffet', '🍽️'],
+    ['decora', '💐'], ['foto', '📷'], ['film', '🎬']
   ];
   const SEARCH_DELAY_MS = 300;
   const PAGE_SIZE = 100;

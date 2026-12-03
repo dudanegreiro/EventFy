@@ -279,7 +279,7 @@
       byId('summary-start').textContent = dateTime.format(new Date(reservation.data_inicio));
       byId('summary-end').textContent = dateTime.format(new Date(reservation.data_fim));
       byId('summary-observation').textContent = reservation.observacao || 'Nenhuma';
-      byId('summary-status').textContent = reservation.status;
+      api.showStatus(byId('summary-status'), reservation.status);
       byId('history-link').href = `historico.html?reserva=${encodeURIComponent(reservation.id_reserva)}`;
       const cancel = byId('cancel-link');
       cancel.href = `cancelar.html?reserva=${encodeURIComponent(reservation.id_reserva)}`;

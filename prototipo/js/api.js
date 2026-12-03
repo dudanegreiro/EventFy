@@ -92,6 +92,31 @@
     return ROLE_LABELS[role] || role;
   }
 
+  const STATUS_LABELS = {
+    SOLICITADA: 'Solicitada',
+    EM_ANALISE: 'Em análise',
+    APROVADA: 'Aprovada',
+    CONFIRMADA: 'Confirmada',
+    RECUSADA: 'Recusada',
+    CANCELADA: 'Cancelada',
+    EXPIRADA: 'Expirada',
+    FINALIZADA: 'Finalizada'
+  };
+
+  /* Nome do estado para a tela; o valor da API continua sendo a referência. */
+  function statusLabel(status) {
+    return STATUS_LABELS[status] || status || '';
+  }
+
+  /* Escreve o estado num elemento e marca data-status para a cor do selo. */
+  function showStatus(element, status) {
+    if (!element) {
+      return;
+    }
+    element.textContent = statusLabel(status);
+    element.dataset.status = status || '';
+  }
+
   class ApiError extends Error {
     constructor(status, code, message) {
       super(message);
@@ -253,6 +278,8 @@
     getSession,
     requireSession,
     roleLabel,
+    statusLabel,
+    showStatus,
     safeReturnTarget,
     currentPageTarget
   };
