@@ -73,7 +73,7 @@
     byId('summary-event').textContent = reservation.nome_evento || `Evento ${reservation.id_evento}`;
     byId('summary-start').textContent = dateTime.format(new Date(reservation.data_inicio));
     byId('summary-end').textContent = dateTime.format(new Date(reservation.data_fim));
-    byId('summary-status').textContent = reservation.status;
+    api.showStatus(byId('summary-status'), reservation.status);
     byId('history-link').href = `historico.html?reserva=${encodeURIComponent(reservation.id_reserva)}`;
 
     const info = byId('rating-info');
