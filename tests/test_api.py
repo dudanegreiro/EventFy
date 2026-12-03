@@ -1406,10 +1406,9 @@ def test_reservation_deadline_uses_persisted_contract_days(
     assert detail_body["prazo_contratual_dias"] == 45
     assert detail_body["prazo_contratual_politica"] == "pma-45d-v1"
     detail_created_at = datetime.fromisoformat(detail_body["criado_em"])
-    assert (
-        datetime.fromisoformat(detail_body["prazo_contratual_fim"])
-        == detail_created_at + timedelta(days=45)
-    )
+    assert datetime.fromisoformat(
+        detail_body["prazo_contratual_fim"]
+    ) == detail_created_at + timedelta(days=45)
 
     listing = client.get("/api/reservas", headers=headers)
     assert listing.status_code == 200, listing.text
@@ -1417,10 +1416,9 @@ def test_reservation_deadline_uses_persisted_contract_days(
         item for item in listing.json() if item["id_reserva"] == reservation_id
     )
     assert listed["prazo_contratual_dias"] == 45
-    assert (
-        datetime.fromisoformat(listed["prazo_contratual_fim"])
-        == detail_created_at + timedelta(days=45)
-    )
+    assert datetime.fromisoformat(
+        listed["prazo_contratual_fim"]
+    ) == detail_created_at + timedelta(days=45)
 
 
 def test_rejection_requires_a_meaningful_reason_and_accepts_a_valid_reason(
