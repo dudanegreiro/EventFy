@@ -4,9 +4,10 @@ import logging
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from conftest import DEMO_PASSWORD, ORGANIZER_EMAIL
-from eventfy_api.config import Settings
+from eventfy_api.config import Settings, get_settings
 from eventfy_api.main import app
 from eventfy_api.observability import (
     StructuredJsonFormatter,
@@ -61,6 +62,47 @@ def test_normalize_request_id_rejects_unsafe_values() -> None:
     assert normalize_request_id("req-123_abc.45", "fallback") == "req-123_abc.45"
     assert normalize_request_id("bad\nheader", "fallback") == "fallback"
     assert normalize_request_id(None, "fallback") == "fallback"
+
+
+def test_default_release_version_is_reported_by_health_and_openapi(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class SuccessfulConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, _query: str):
+            return self
+
+        def fetchone(self):
+            return (1,)
+
+    settings = Settings(
+        url_do_banco="postgresql://eventfy:test@localhost/eventfy",
+        chave_secreta_jwt=SecretStr("test-only-secret-key-with-at-least-32-chars"),
+    )
+    monkeypatch.setattr(
+        psycopg,
+        "connect",
+        lambda *_args, **_kwargs: SuccessfulConnection(),
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+
+    try:
+        with TestClient(app) as client:
+            health = client.get("/api/health")
+            openapi = client.get("/openapi.json")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert settings.versao_app == "1.0.0"
+    assert health.status_code == 200
+    assert health.json()["version"] == "1.0.0"
+    assert health.json()["database"] == "ok"
+    assert openapi.json()["info"]["version"] == "1.0.0"
 
 
 def test_health_returns_status_version_and_request_id(
