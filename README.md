@@ -292,7 +292,7 @@ Projeto desenvolvido para a disciplina de **Engenharia de Software** da Universi
 | Gustavo Leite Bringel | Dados e backend | [@GustavoBringel](https://github.com/GustavoBringel) |
 | Igor Anicezio Oliveira | Arquitetura e integração | [@IgorAnicezioOliveira](https://github.com/IgorAnicezioOliveira) |
 | Thalita Teixeira Menezes | Processos e qualidade | [@thalist](https://github.com/thalist) |
-| José Guilherme Costa Oliveira | Interface e experiência | [@ZezinG14](https://github.com/ZezinG14) |
+| José Guilherme Costa Oliveira | Interface e experiência | [@JoseGuilhermeCO](https://github.com/JoseGuilhermeCO) |
 
 **Docente responsável:** Prof. Jackson Gomes de Souza
 

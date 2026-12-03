@@ -391,7 +391,8 @@ Para desativar o sistema sem deixar dados ou credenciais expostos. A ordem impor
 4. **Elimine os dados** que não precisam ser guardados: a pasta de anexos (`LOCAL_DOS_ARQUIVOS`), os arquivos `.dump` e, só depois da confirmação do responsável, o banco (`DROP DATABASE eventfy`). O usuário do banco só pode ser removido depois do banco que ele possui: `DROP ROLE eventfy_dev`.
 5. **Revogue as credenciais** que sobrarem: apague o `.env`, descarte a `CHAVE_SECRETA_JWT` e, se o usuário do banco for mantido, troque a senha dele (`ALTER ROLE eventfy_dev PASSWORD '<valor aleatório>'`).
 6. **Pare o PostgreSQL**, com o PowerShell como administrador. O nome do serviço pode variar; no instalador padrão é `postgresql-x64-17`: `Stop-Service postgresql-x64-17`.
-7. **Registre o encerramento** em uma issue: data, responsável, o que foi guardado, onde e o que foi apagado.
+7. **Na publicação de demonstração no Render (seção 8.4)**, faça também: o backup final do banco gratuito pelo painel ou por `pg_dump` com a conexão externa, antes de ele expirar; a exclusão dos três serviços (`eventfy`, `eventfy-api` e `eventfy-db`) no painel do Render; e a revogação da chave de API da conta usada para criá-los (Account Settings, API Keys). A `CHAVE_SECRETA_JWT` de produção só existe no Render e some com o serviço.
+8. **Registre o encerramento** em uma issue: data, responsável, o que foi guardado, onde e o que foi apagado.
 
 ## 12. Pendências e verificação do manual
 
