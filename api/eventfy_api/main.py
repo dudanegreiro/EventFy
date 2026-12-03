@@ -28,7 +28,6 @@ from eventfy_api.domain import (
     can_cancel_reservation,
     can_transition,
     cancellation_window_is_open,
-    contract_term_deadline,
     contract_term_policy,
     reservation_expiration_due,
     service_period_is_available,
@@ -1326,8 +1325,6 @@ def _reservation_for_user(
                r.motivo_recusa, r.criado_em,
                r.prazo_contratual_dias, r.prazo_contratual_politica,
                e.id_organizador,
-               e.data_inicio AS evento_data_inicio, s.id_prestador
-               r.motivo_recusa, r.criado_em, e.id_organizador,
                e.data_inicio AS evento_data_inicio, s.id_prestador,
                e.nome AS nome_evento, u.nome AS nome_solicitante
         FROM public.reserva AS r
@@ -1512,7 +1509,10 @@ def _expire_overdue_reservations(
 def _with_contract_term(reservation: dict[str, Any]) -> dict[str, Any]:
     return {
         **reservation,
-        "prazo_contratual_fim": contract_term_deadline(reservation["criado_em"]),
+        "prazo_contratual_fim": (
+            reservation["criado_em"]
+            + timedelta(days=reservation["prazo_contratual_dias"])
+        ),
     }
 
 
@@ -1685,7 +1685,7 @@ def list_reservations(
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
                r.motivo_recusa, r.criado_em,
-               r.prazo_contratual_dias, r.prazo_contratual_politica
+               r.prazo_contratual_dias, r.prazo_contratual_politica,
                e.nome AS nome_evento, u.nome AS nome_solicitante
         FROM public.reserva AS r
         JOIN public.servico AS s ON s.id_servico = r.id_servico

@@ -1367,6 +1367,62 @@ def test_existing_seed_reservation_keeps_legacy_contract_policy(
     assert reservation["prazo_contratual_politica"] == "pma-45d-v1"
 
 
+def test_reservation_deadline_uses_persisted_contract_days(
+    client: TestClient,
+    service_availability: None,
+    test_settings: Settings,
+) -> None:
+    organizer_token = access_token(client, ORGANIZER_EMAIL)
+    headers = {"Authorization": f"Bearer {organizer_token}"}
+    event = create_event(client, organizer_token, "Prazo congelado", day=12)
+
+    created = client.post(
+        "/api/reservas",
+        headers=headers,
+        json={
+            "id_evento": event["id_evento"],
+            "id_servico": 1001,
+            "data_inicio": "2030-06-12T18:00:00Z",
+            "data_fim": "2030-06-12T21:00:00Z",
+        },
+    )
+    assert created.status_code == 201, created.text
+    reservation_id = created.json()["id_reserva"]
+
+    with psycopg.connect(test_settings.url_do_banco) as connection:
+        connection.execute(
+            """
+            UPDATE public.reserva
+            SET prazo_contratual_dias = 45,
+                prazo_contratual_politica = 'pma-45d-v1'
+            WHERE id_reserva = %s
+            """,
+            (reservation_id,),
+        )
+
+    detail = client.get(f"/api/reservas/{reservation_id}", headers=headers)
+    assert detail.status_code == 200, detail.text
+    detail_body = detail.json()
+    assert detail_body["prazo_contratual_dias"] == 45
+    assert detail_body["prazo_contratual_politica"] == "pma-45d-v1"
+    detail_created_at = datetime.fromisoformat(detail_body["criado_em"])
+    assert (
+        datetime.fromisoformat(detail_body["prazo_contratual_fim"])
+        == detail_created_at + timedelta(days=45)
+    )
+
+    listing = client.get("/api/reservas", headers=headers)
+    assert listing.status_code == 200, listing.text
+    listed = next(
+        item for item in listing.json() if item["id_reserva"] == reservation_id
+    )
+    assert listed["prazo_contratual_dias"] == 45
+    assert (
+        datetime.fromisoformat(listed["prazo_contratual_fim"])
+        == detail_created_at + timedelta(days=45)
+    )
+
+
 def test_rejection_requires_a_meaningful_reason_and_accepts_a_valid_reason(
     client: TestClient,
     service_availability: None,
