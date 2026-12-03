@@ -274,6 +274,7 @@ A política de uso da cobertura e as áreas justificadamente sem cobertura const
 | [`DADOS-PESSOAIS.md`](./DADOS-PESSOAIS.md) | Inventário LGPD, política de tratamento e regras para homologação |
 | [`docs/OPERACAO.md`](./docs/OPERACAO.md) | Manual único de operação, backup/restauração, incidentes e implantação repetível (`EVT-35` / `EVT-39`) |
 | [`OPERACAO.md`](./OPERACAO.md) | Índice direto para a seção de implantação repetível no manual único (`EVT-35`) |
+| [`docs/PEDIDO-MUDANCA-ADAPTATIVA-EVT-40.md`](./docs/PEDIDO-MUDANCA-ADAPTATIVA-EVT-40.md) | Pedido de mudança adaptativa e análise de impacto da EVT-40 |
 | [`INSPECOES.md`](./INSPECOES.md) | Inspeção formal de requisitos da EVT-22 |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Processo de contribuição e diretrizes de revisão |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Registro de mudanças e versionamento semântico |
