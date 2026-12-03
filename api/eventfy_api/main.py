@@ -33,6 +33,7 @@ from eventfy_api.domain import (
     can_cancel_reservation,
     can_transition,
     cancellation_window_is_open,
+    contract_term_policy,
     reservation_expiration_due,
     service_period_is_available,
 )
@@ -1321,7 +1322,9 @@ def _reservation_for_user(
         """
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
-               r.motivo_recusa, r.criado_em, e.id_organizador,
+               r.motivo_recusa, r.criado_em,
+               r.prazo_contratual_dias, r.prazo_contratual_politica,
+               e.id_organizador,
                e.data_inicio AS evento_data_inicio, s.id_prestador,
                e.nome AS nome_evento, u.nome AS nome_solicitante
         FROM public.reserva AS r
@@ -1353,7 +1356,7 @@ def _reservation_for_user(
         )
     if _expire_if_overdue(connection, reservation):
         connection.commit()
-    return reservation
+    return _with_contract_term(reservation)
 
 
 def _record_transition(
@@ -1503,6 +1506,16 @@ def _expire_overdue_reservations(
     return [reservation["id_reserva"] for reservation in expired]
 
 
+def _with_contract_term(reservation: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **reservation,
+        "prazo_contratual_fim": (
+            reservation["criado_em"]
+            + timedelta(days=reservation["prazo_contratual_dias"])
+        ),
+    }
+
+
 def _raise_if_expired(reservation: dict[str, Any]) -> None:
     if reservation["status"] == "EXPIRADA":
         raise ApiError(
@@ -1595,15 +1608,22 @@ def create_reservation(
         )
 
     try:
+        contract_created_at = datetime.now(timezone.utc)
+        contract_policy, contract_days = contract_term_policy(contract_created_at)
         reservation = connection.execute(
             """
             INSERT INTO public.reserva (
                 id_evento, id_servico, id_solicitante, status,
-                data_inicio, data_fim, observacao
+                data_inicio, data_fim, observacao, criado_em,
+                prazo_contratual_dias, prazo_contratual_politica
             )
-            VALUES (%s, %s, %s, 'SOLICITADA', %s, %s, %s)
+            VALUES (
+                %s, %s, %s, 'SOLICITADA', %s, %s, %s, %s, %s,
+                %s
+            )
             RETURNING id_reserva, id_evento, id_servico, id_solicitante,
-                      status, data_inicio, data_fim, observacao, criado_em
+                      status, data_inicio, data_fim, observacao, criado_em,
+                      prazo_contratual_dias, prazo_contratual_politica
             """,
             (
                 request.id_evento,
@@ -1612,6 +1632,9 @@ def create_reservation(
                 request.data_inicio,
                 request.data_fim,
                 request.observacao,
+                contract_created_at,
+                contract_days,
+                contract_policy,
             ),
         ).fetchone()
     except ExclusionViolation:
@@ -1629,7 +1652,7 @@ def create_reservation(
         "SOLICITADA",
         "Solicitacao criada.",
     )
-    return reservation
+    return _with_contract_term(reservation)
 
 
 # Estados aceitos no filtro da fila (?status=).
@@ -1657,11 +1680,12 @@ def list_reservations(
     ):
         connection.commit()
 
-    return connection.execute(
+    reservations = connection.execute(
         f"""
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
                r.motivo_recusa, r.criado_em,
+               r.prazo_contratual_dias, r.prazo_contratual_politica,
                e.nome AS nome_evento, u.nome AS nome_solicitante
         FROM public.reserva AS r
         JOIN public.servico AS s ON s.id_servico = r.id_servico
@@ -1673,6 +1697,7 @@ def list_reservations(
         """,
         (user["id_usuario"], status, status),
     ).fetchall()
+    return [_with_contract_term(reservation) for reservation in reservations]
 
 
 @app.get("/api/reservas/{reservation_id}", response_model=ReservationResponse)
