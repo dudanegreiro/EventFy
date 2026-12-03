@@ -379,6 +379,8 @@ Em 01/12/2026, em um **clone limpo** do commit `e03db09`, em Windows com Python 
 
 Em 02/12/2026, no commit `0432bea`, foram repetidos os pontos que mudaram com os PRs #110, #116 e #121: o health check com o banco no ar (`200`), parado (`503` em cerca de 3 segundos), com senha errada (`503`) e com chave curta (`500`); o formato das linhas de log, o `X-Request-ID` e os alertas `CRITICAL`; e o bloqueio de login na quinta senha errada (`429`, `Retry-After: 900`), com outra conta entrando normalmente e o desbloqueio de uma conta só pelo comando da tabela 9.2.
 
+Os passos acima não foram repetidos depois da migração `V9` (PR #146) nem do procedimento da seção 8.3 (PR #126). Até a data de 03/12/2026, o procedimento da seção 8.3 não foi executado contra o provedor: nenhum serviço foi criado no Render.
+
 ### 12.2 Validação por uma pessoa de fora
 
 O critério "uma pessoa de fora consegue seguir o manual" **só se cumpre quando alguém que não participou do projeto executar as seções 5, 6 e 7.2 a 7.3** e registrar o resultado:
@@ -389,10 +391,14 @@ O critério "uma pessoa de fora consegue seguir o manual" **só se cumpre quando
 
 ### 12.3 O que depende de outro trabalho
 
-| Item | Depende de |
+Situação em 03/12/2026, no commit `e89eaa5` do `main`.
+
+| Item | Situação e dependência |
 |---|---|
-| Provisionamento efetivo das credenciais no painel do Render/GitHub Environments (`RENDER_API_KEY`, `RENDER_SERVICE_ID`, `APP_HEALTH_URL`) e ensaio final de produção | EVT-45 (`#65`) |
-| Recriação da tag `v1.0.0` sobre o commit final de release na `main` | EVT-44 (`#64`) |
-| Processo agendado de expiração e finalização (2, 9.2) | EVT-21 (`#41`) e EVT-38 (`#58`) |
+| Procedimento repetível de implantação (seção 8.3) | Integrado pelo PR #126 (EVT-35, #55): `render.yaml`, `.github/workflows/deploy.yml` e `scripts/deploy_preflight.py` |
+| Criação do serviço e do banco no Render a partir do `render.yaml`, credenciais no GitHub Environment `producao` (`RENDER_API_KEY`, `RENDER_SERVICE_ID`, `APP_HEALTH_URL`) e primeira execução da seção 8.3 | Publicação em produção, ainda não feita |
+| Recriação da tag `v1.0.0` no commit final do `main` (a tag existente aponta para `9ce40a8`) | Publicação em produção, porque o envio de uma tag `v*.*.*` dispara o `deploy.yml`. A versão `1.0.0` já está no código e no `CHANGELOG.md` (PR #149) |
+| Agendamento da rotina de expiração e finalização (`python -m eventfy_api.scheduled_jobs --once`, seções 2 e 9.2) no provedor | EVT-38 (#58). A rotina está no `main` (PR #117), assim como a expiração ao consultar e a rota `POST /api/jobs/reservas/expiracoes` (EVT-21, #41, fechada). O `render.yaml` ainda não declara o agendamento |
 | Periodicidade do backup e retenção (7.2, 11) | Definição da equipe e validação jurídica, conforme `DADOS-PESSOAIS.md` |
 | Canal e horário de atendimento (10) | Definição da equipe |
+| Validação por uma pessoa de fora (12.2) | Uma pessoa que não participou do projeto |
