@@ -113,6 +113,8 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 | `POST` | `/api/jobs/reservas/expiracoes` | Administrador | Expira reservas sem resposta ha 48 horas; destinado a uma rotina agendada |
 | `CLI` | `python -m eventfy_api.scheduled_jobs --once` | Processo operacional | Expira SLAs e finaliza reservas confirmadas após `data_fim` |
 | `GET` | `/api/reservas/{id}/historico` | Participante | Consulta transicoes em ordem cronologica |
+| `POST` | `/api/reservas/{id}/avaliacao` | Organizador titular | Registra nota inteira de 1 a 5 (`{"nota": 4}`), sem comentario, uma unica vez, somente em reserva `FINALIZADA`; `409 RESERVATION_NOT_FINALIZED`, `409 RESERVATION_ALREADY_RATED`, `422` para nota invalida ou campo extra |
+| `GET` | `/api/reservas/{id}/avaliacao` | Participante | Consulta a nota registrada; `404 RATING_NOT_FOUND` enquanto nao ha avaliacao |
 
 O servidor valida papel, titularidade, periodo do evento, disponibilidade, estado atual, justificativa, prazo e conflitos. O periodo do evento aceita inicio igual ao fim; os periodos de reserva e disponibilidade exigem fim posterior ao inicio. Eventos com reservas ativas (`SOLICITADA`, `EM_ANALISE`, `APROVADA` ou `CONFIRMADA`) permitem edicao de nome e descricao, mas bloqueiam mudancas de periodo/local e desativacao. A expiracao tambem e verificada ao consultar ou tentar alterar uma reserva. As mutacoes e os respectivos registros de historico usam a mesma transacao PostgreSQL; o pre-bloqueio de agenda referencia diretamente a reserva e e liberado ao cancelar ou expirar. A restricao de exclusao de `reserva` e os bloqueios de linha protegem contra conflitos e requisicoes concorrentes.
 

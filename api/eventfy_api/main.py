@@ -53,6 +53,8 @@ from eventfy_api.schemas import (
     ModerationAuditEntry,
     ModerationChangeRequest,
     PublicService,
+    RatingCreate,
+    RatingResponse,
     ReservationCreate,
     ReservationCancellation,
     ReservationDecision,
@@ -1961,6 +1963,65 @@ def reservation_history(
         """,
         (reservation_id,),
     ).fetchall()
+
+
+@app.post(
+    "/api/reservas/{reservation_id}/avaliacao",
+    status_code=201,
+    response_model=RatingResponse,
+)
+def rate_reservation(
+    reservation_id: int,
+    request: RatingCreate,
+    user: dict[str, Any] = Depends(require_role("ORGANIZADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    """Registra a nota do organizador titular, uma unica vez (RF17, RN12)."""
+    reservation = _reservation_for_user(connection, reservation_id, user)
+    if reservation["status"] != "FINALIZADA":
+        raise ApiError(
+            409,
+            "RESERVATION_NOT_FINALIZED",
+            "Somente reservas finalizadas podem ser avaliadas.",
+        )
+    try:
+        return connection.execute(
+            """
+            INSERT INTO public.avaliacao (id_reserva, id_avaliador, nota)
+            VALUES (%s, %s, %s)
+            RETURNING id_avaliacao, id_reserva, nota, criado_em
+            """,
+            (reservation_id, user["id_usuario"], request.nota),
+        ).fetchone()
+    except UniqueViolation:
+        raise ApiError(
+            409,
+            "RESERVATION_ALREADY_RATED",
+            "Esta reserva ja foi avaliada.",
+        ) from None
+
+
+@app.get(
+    "/api/reservas/{reservation_id}/avaliacao",
+    response_model=RatingResponse,
+)
+def get_reservation_rating(
+    reservation_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    _reservation_for_user(connection, reservation_id, user)
+    rating = connection.execute(
+        """
+        SELECT id_avaliacao, id_reserva, nota, criado_em
+        FROM public.avaliacao
+        WHERE id_reserva = %s
+        """,
+        (reservation_id,),
+    ).fetchone()
+    if rating is None:
+        raise ApiError(404, "RATING_NOT_FOUND", "Esta reserva ainda nao foi avaliada.")
+    return rating
 
 
 @app.exception_handler(UniqueViolation)
