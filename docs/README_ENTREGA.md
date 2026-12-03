@@ -18,6 +18,7 @@ A tag remota `v1.0.0` ainda aponta para o commit antigo `9ce40a8`. A preparaçã
 | Contrato da API | [`API.md`](./API.md) |
 | Banco, migrações, backup e restauração | [`DATABASE.md`](./DATABASE.md) |
 | Início, verificação, incidentes e encerramento | [`OPERACAO.md`](./OPERACAO.md) |
+| Validação do manual por uma pessoa de fora | [`VALIDACAO-OPERACAO-EXTERNA.md`](./VALIDACAO-OPERACAO-EXTERNA.md) |
 | Ambientes e escolha da plataforma | [`AMBIENTES.md`](./AMBIENTES.md) e [`PLATAFORMA-IMPLANTACAO.md`](./PLATAFORMA-IMPLANTACAO.md) |
 | Estratégia de testes | [`TESTES.md`](../TESTES.md) |
 | Dados pessoais e retenção | [`DADOS-PESSOAIS.md`](../DADOS-PESSOAIS.md) |
