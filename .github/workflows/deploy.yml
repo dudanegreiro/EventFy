@@ -79,8 +79,7 @@ jobs:
           INPUT_EXECUTAR: ${{ inputs.executar_deploy }}
         run: |
           set -euo pipefail
-          git fetch origin main --tags
-
+                    git fetch --force origin main --tags
           if [ "$EVENT_NAME" = "push" ]; then
             AMBIENTE="producao"
             REFERENCIA="$GITHUB_REF_NAME"
