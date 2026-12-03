@@ -166,6 +166,10 @@ jobs:
     environment: ${{ needs.validar-artefato.outputs.ambiente }}
 
     steps:
+          - name: Checkout do commit validado
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validar-artefato.outputs.commit_sha }}
       - name: Conferir segredos obrigatorios do ambiente antes de acionar deploy
         shell: bash
         env:
