@@ -8,11 +8,12 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ## [Unreleased]
 
-Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenticacao, migracoes V1 a V5, contrato em `docs/API.md` e testes PostgreSQL.
+Baseline desta atualização: `66cc586`, merge da PR #148, com API FastAPI, autenticação, migrações V1 a V8, contrato em `docs/API.md` e testes PostgreSQL.
 
 > Rascunho de release; nenhuma tag é criada por esta alteração.
 
 ### Adicionado
+- EVT-35 (#55) — Procedimento repetível de implantação consolidado em `docs/OPERACAO.md` (com entrada `OPERACAO.md`), blueprint `render.yaml`, workflow `.github/workflows/deploy.yml` com deploy por commit e verificação de versão no `/api/health`, `scripts/deploy_preflight.py` e suporte a `CORS_ORIGINS`.
 - EVT-14 (#34) — Cadastro, listagem, edição e desativação de eventos pelo organizador, com proteção de reservas ativas e migração V8 que permite evento com início igual ao fim.
 - EVT-28 (#48) — Política de proteção de segredos, evidência de auditoria do histórico Git e plano de resposta a vazamento em `docs/SEGURANCA-SEGREDOS.md`, além da verificação automatizada `.github/workflows/secrets-check.yml`.
 - EVT-42 (#62) — Refatoração do módulo de anexos (`api/eventfy_api/attachments.py`) extraído de `api/eventfy_api/main.py` sem alteração de contrato externo, protegido pela suíte de testes e coberto em `tests/test_attachments.py`.
@@ -66,6 +67,7 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - Documentação institucional, tema e papéis da equipe; arquivos de ambiente e instruções de Git.
 - Guia de navegação do protótipo e documentação das limitações da demonstração estática.
 - EVT-39 (#59) — Manual de operação (`docs/OPERACAO.md`) atualizado com o health check que consulta o banco (`200`/`503`), as variáveis `AMBIENTE`, `VERSAO_APP` e `NIVEL_LOG`, os logs JSON com `X-Request-ID` e alertas, o bloqueio de login e como liberar uma conta, a migração V7 e os ambientes e a plataforma já definidos.
+- EVT-48 (#68) — Pacote de entrega e conferência cruzada atualizados contra a baseline `66cc586`; passos de instalação, operação, evolução e encerramento alinhados ao código e às migrações V1–V8.
 - Cabeçalho do protótipo organizado em duas linhas em telas de até 520 px: marca e sessão na primeira, links de navegação na segunda (RNF-04).
 
 ### Preparação da versão

@@ -21,7 +21,12 @@ from eventfy_api.attachments import (
     save_attachment_bytes,
     validate_attachment_upload,
 )
-from eventfy_api.config import Settings, get_settings
+from eventfy_api.config import (
+    DEFAULT_CORS_ORIGINS,
+    Settings,
+    get_settings,
+    parse_cors_origins,
+)
 from eventfy_api.database import get_connection
 from eventfy_api.domain import (
     RESERVATION_RESPONSE_SLA,
@@ -82,12 +87,7 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5500",
-        "http://127.0.0.1:5500",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=parse_cors_origins(os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

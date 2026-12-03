@@ -1,0 +1,66 @@
+# Blueprint declarativo de implantacao do EventFy no Render (ADR-05 / EVT-35).
+# Documentacao operacional completa em docs/OPERACAO.md (secao 8.3).
+# Nenhum segredo real deve ser gravado neste arquivo; variaveis com sync: false
+# sao definidas exclusivamente no cofre de ambiente do provedor.
+# Homologacao utiliza a mesma topologia em servico/banco dedicados (plan: starter
+# com disco persistente para paridade completa, ou plano gratuito apenas para
+# ensaios sem persistencia de anexos). Jobs agendados executam via Cron
+# autenticado chamando POST /api/jobs/reservas/expiracoes (ou scheduled_jobs).
+
+databases:
+  - name: eventfy-db
+    databaseName: eventfy
+    user: eventfy_app
+    plan: basic-256mb
+    region: ohio
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: eventfy-api
+    runtime: python
+    plan: starter
+    region: ohio
+    # Deploy automatico desabilitado: toda implantacao parte de commit/tag
+    # verificado no main via workflow .github/workflows/deploy.yml.
+    autoDeploy: false
+    # Ordem documentada em docs/OPERACAO.md (secao 8.3) e OPERACAO.md:
+    # 1. Build -> 2. Configuracao fail-fast e migracoes (preDeploy) -> 3. Start + Health check
+    buildCommand: >-
+      python -m pip install --upgrade pip &&
+      pip install -r requirements.txt &&
+      python -m compileall -q api scripts
+    preDeployCommand: >-
+      python scripts/deploy_preflight.py --check-config --ensure-storage &&
+      python scripts/db_setup.py
+    startCommand: >-
+      python -m uvicorn eventfy_api.main:app
+      --app-dir api
+      --host 0.0.0.0
+      --port $PORT
+    healthCheckPath: /api/health
+    disk:
+      name: eventfy-uploads
+      mountPath: /var/data/eventfy/uploads
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.0"
+      - key: AMBIENTE
+        value: producao
+      - key: VERSAO_APP
+        sync: false
+      - key: URL_DO_BANCO
+        fromDatabase:
+          name: eventfy-db
+          property: connectionString
+      - key: CHAVE_SECRETA_JWT
+        sync: false
+      - key: DURACAO_TOKEN_MINUTOS
+        value: "30"
+      - key: LOCAL_DOS_ARQUIVOS
+        value: /var/data/eventfy/uploads
+      - key: NIVEL_LOG
+        value: INFO
+      - key: CORS_ORIGINS
+        sync: false

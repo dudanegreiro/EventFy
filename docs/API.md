@@ -78,7 +78,7 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 
 | Metodo | Rota | Papel | Descricao |
 |---|---|---|---|
-| `GET` | `/api/health` | Publico | Verifica disponibilidade do processo da API |
+| `GET` | `/api/health` | Publico | Verifica a API e a conexao com o banco; devolve versao e ambiente (`200` ou `503`) |
 | `POST` | `/api/auth/register` | Publico | Cria conta de organizador ou prestador |
 | `POST` | `/api/auth/login` | Publico | Emite token Bearer |
 | `POST` | `/api/auth/logout` | Autenticado | Revoga a sessao do token enviado |

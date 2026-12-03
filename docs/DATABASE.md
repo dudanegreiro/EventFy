@@ -98,7 +98,7 @@ A segunda migracao inclui organizador, prestador, administrador, servico, evento
 
 Novos servicos exigem localizacao. O campo foi adicionado pela migracao V4; servicos anteriores permanecem sem localizacao ate o titular atualizar seus dados. A migracao V5 adiciona `disponibilidade_servico.id_reserva`, associa os pre-bloqueios existentes pela reserva correspondente e impede mais de um bloqueio ativo por reserva.
 
-A migracao V6 adiciona `servico.visivel_catalogo`, que permite moderar uma publicacao sem alterar o estado da conta do prestador ou as reservas existentes. Tambem cria `historico_moderacao`, com ator, alvo, acao, motivo e instante; a tabela e imutavel.
+A migracao V6 adiciona `servico.visivel_catalogo`, que permite moderar uma publicacao sem alterar o estado da conta do prestador ou as reservas existentes. Tambem cria `historico_moderacao`, com ator, alvo, acao, motivo e instante; a tabela e imutavel. A migracao V7 cria `tentativa_login`, que guarda o hash do e-mail e o contador de falhas usado no bloqueio de login (#89). A V8 permite que um evento tenha inicio e fim iguais (`data_fim >= data_inicio`).
 
 Contas locais:
 
