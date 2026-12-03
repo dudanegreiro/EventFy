@@ -78,3 +78,16 @@ code{background:#eeeaff;padding:2px 6px;border-radius:6px;font-size:13px}
 .status-pill[data-status="APROVADA"]{background:#e8f1ff;color:#1d4ed8}
 .status-pill[data-status="CONFIRMADA"],.status-pill[data-status="FINALIZADA"]{background:#e6f7ef;color:var(--success)}
 .status-pill[data-status="RECUSADA"],.status-pill[data-status="CANCELADA"],.status-pill[data-status="EXPIRADA"]{background:#fdeceb;color:var(--danger)}
+/* Tela de criação de conta (cadastro.html). */
+.role-choice{border:0;margin:0 0 22px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.role-choice legend{font-weight:800;margin-bottom:10px;padding:0}
+.role-option{display:flex;gap:10px;align-items:flex-start;margin:0;padding:14px;border:1px solid #dfe3ea;border-radius:12px;background:#fff;cursor:pointer;font-weight:400}
+.role-option input{width:auto;margin:3px 0 0;padding:0;accent-color:var(--primary)}
+.role-option strong{display:block;font-size:15px}
+.role-option small{display:block;color:var(--muted);font-size:13px;line-height:1.4;margin-top:3px}
+.role-option:has(input:checked){border-color:var(--primary);background:#f6f4ff}
+.role-option:focus-within{outline:2px solid var(--primary);outline-offset:2px}
+.field-hint{color:var(--muted);font-size:13px;margin:-10px 0 18px}
+.auth-switch{margin-top:20px}
+.session-signup{border:1px solid #dfe3ea;border-radius:999px;padding:6px 12px;background:#fff}
+@media(max-width:520px){.role-choice{grid-template-columns:1fr}}
