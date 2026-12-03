@@ -1,52 +1,81 @@
-# Entrega Incremental 6.14 - EventFy
+# Pacote de entrega e encerramento — EventFy
 
-## Baseline operacional
+Esta documentação descreve como obter, instalar, operar, evoluir e desativar a baseline de `main` no commit `66cc586` (03/12/2026). Ela não declara uma release ou implantação em nuvem concluída.
 
-Esta entrega usa como baseline o commit `5e15fa1`, merge da PR #94. A baseline executavel inclui a API FastAPI/Uvicorn, autenticacao Bearer, catalogo, eventos, reservas, historico, migracoes V1 a V5, PostgreSQL 17 e prototipo estatico. O contrato das rotas esta em [`API.md`](./API.md).
+## Estado da baseline
 
-A evolucao EVT-20 adiciona a migracao V6 para moderacao administrativa, as rotas protegidas de gerenciamento de contas e publicacoes e o historico imutavel de moderacao. A visibilidade de uma publicacao e independente do estado ativo do servico e nao modifica reservas existentes.
+A baseline contém a API FastAPI, autenticação com bloqueio de login, moderação administrativa, migrações V1 a V8, PostgreSQL 17 e o protótipo ligado à API. O contrato está em [`API.md`](./API.md).
 
-## Pre-requisitos e instalacao
+A tag remota `v1.0.0` ainda aponta para o commit antigo `9ce40a8`. A preparação da versão e a substituição dessa tag estão pendentes no [PR #149](https://github.com/dudanegreiro/EventFy/pull/149); por isso, a tag não identifica a baseline descrita aqui.
 
-Instale Git 2.x, Python 3.14, PostgreSQL 17.x e coloque `psql` e `createdb` no `PATH`. Na raiz do repositorio:
+## Pacote de documentos
+
+| Para | Documento |
+|---|---|
+| Visão geral, instalação e comandos | [`README.md`](../README.md) |
+| Arquitetura, decisões e isolamento | [`ARQUITETURA.md`](../ARQUITETURA.md) e [`PROJETO.md`](./PROJETO.md) |
+| Requisitos e situação da entrega | [`REQUISITOS.md`](./REQUISITOS.md) e [`MATRIZ-ESCOPO.md`](./MATRIZ-ESCOPO.md) |
+| Contrato da API | [`API.md`](./API.md) |
+| Banco, migrações, backup e restauração | [`DATABASE.md`](./DATABASE.md) |
+| Início, verificação, incidentes e encerramento | [`OPERACAO.md`](./OPERACAO.md) |
+| Ambientes e escolha da plataforma | [`AMBIENTES.md`](./AMBIENTES.md) e [`PLATAFORMA-IMPLANTACAO.md`](./PLATAFORMA-IMPLANTACAO.md) |
+| Estratégia de testes | [`TESTES.md`](../TESTES.md) |
+| Dados pessoais e retenção | [`DADOS-PESSOAIS.md`](../DADOS-PESSOAIS.md) |
+| Processo e contribuição | [`PROCESSO.md`](../PROCESSO.md), [`ITERACOES.md`](../ITERACOES.md) e [`CONTRIBUTING.md`](../CONTRIBUTING.md) |
+| Histórico e conferência | [`CHANGELOG.md`](../CHANGELOG.md) e [`CONFERENCIA_CRUZADA.md`](./CONFERENCIA_CRUZADA.md) |
+
+## Implantar localmente
+
+Pré-requisitos: Git 2.x, Python 3.14, PostgreSQL 17, `psql` e `createdb` no `PATH`. O manual completo, com resultados esperados, está nas seções 3 a 6 de [`OPERACAO.md`](./OPERACAO.md). Na raiz do repositório, em PowerShell:
 
 ```powershell
 py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-O arquivo `.env.example` possui apenas placeholders. Configure localmente `URL_DO_BANCO`, `CHAVE_SECRETA_JWT` e, se necessario, `LOCAL_DOS_ARQUIVOS`. Nunca versiona senhas, tokens, chaves ou dados pessoais reais.
-
-## Migracao e dados
-
-Com o PostgreSQL em execucao, aplique as migracoes em ordem:
+Configure localmente `URL_DO_BANCO` e `CHAVE_SECRETA_JWT` no `.env`; não versione credenciais nem dados pessoais. Com PostgreSQL em execução, crie o banco e aplique as migrações:
 
 ```powershell
+createuser -h 127.0.0.1 -U postgres --pwprompt eventfy_dev
+createdb -h 127.0.0.1 -U postgres --owner=eventfy_dev eventfy
 .\scripts\db-setup.ps1 -Username eventfy_dev
 ```
 
-O script registra checksums em `schema_migrations`. Nao edite uma migracao ja aplicada; crie uma nova `V<numero>__<descricao>.sql`. A restauracao da demonstracao deve usar o roteiro do EVT-08, que e alinhado com V1 a V5 e recompõe o vinculo de agenda da V5.
-
-## Testes
-
-Com um banco de testes PostgreSQL configurado, execute duas vezes:
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m pytest -q
-```
-
-Os testes recriam o schema e reaplicam V1 a V5. O resultado esperado nesta baseline e `18 passed` em cada execucao.
-
-## Execucao e operacao
+No banco vazio da baseline, o script aplica as migrações V1 a V8. Inicie e confira a API:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn eventfy_api.main:app --app-dir api --env-file .env --reload
 ```
 
-Verifique `http://127.0.0.1:8000/api/health` e `http://127.0.0.1:8000/docs`. Para encerrar, use `Ctrl+C`. As rotas, papeis, credenciais ficticias e codigos de erro estao em [`API.md`](./API.md). O prototipo estatico e aberto conforme [`prototipo/README.md`](../prototipo/README.md).
+O health check fica em `http://127.0.0.1:8000/api/health`; a documentação interativa, em `http://127.0.0.1:8000/docs`. O health check consulta o banco: `200` indica conectividade; `503` indica indisponibilidade.
 
-## Conferencia cruzada
+## Testar
 
-README, API, banco, requisitos, arquitetura e CHANGELOG devem apontar para a mesma baseline `5e15fa1`, para V1 a V5 e para `requirements-dev.txt`. A conferencia formal esta em [`CONFERENCIA_CRUZADA.md`](./CONFERENCIA_CRUZADA.md).
+Use um banco PostgreSQL descartável em `TEST_DATABASE_URL`: a suíte recria o schema. Instale as dependências de desenvolvimento e execute:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Todos os testes devem passar. A contagem muda a cada alteração; a baseline conferida registrou `167 passed` no CI do PR #148. A suíte e os checks de qualidade são executados novamente nos PRs.
+
+Para repetir a conferência de fatos de forma local, execute `python scripts/conferir-fatos.py` a partir da raiz do repositório. O script compara commit, migrações, rotas, variáveis de ambiente e links documentais; atualize os documentos se ele apontar divergências.
+
+## Operar e evoluir
+
+As rotinas de início, verificação em três níveis, parada, logs, backup, restauração e incidentes estão em [`OPERACAO.md`](./OPERACAO.md). Antes de atualizações e restaurações, gere e valide um backup; mantenha-o fora do repositório e com acesso restrito.
+
+Para evoluir o sistema, abra uma issue com critérios verificáveis, atualize os requisitos afetados, siga o [`CONTRIBUTING.md`](../CONTRIBUTING.md), crie migrações versionadas sem editar as aplicadas e execute os testes. Registre alterações no `CHANGELOG.md`. O helper `scripts/conferir-fatos.py` auxilia a conferir documentos após mudanças de contrato, esquema ou configuração.
+
+## Desativar
+
+Siga a sequência da seção 11 de [`OPERACAO.md`](./OPERACAO.md): comunique o encerramento, faça o backup final e decida sua retenção, pare a interface e a API, elimine somente os dados que não precisam ser guardados, revogue credenciais, pare o PostgreSQL por último e registre o resultado. A retenção deve respeitar [`DADOS-PESSOAIS.md`](../DADOS-PESSOAIS.md); a periodicidade e o prazo final ainda dependem de decisão da equipe e validação jurídica.
+
+## Limites e dependências pendentes
+
+- A escolha do Render está documentada, mas o procedimento repetível de implantação e a publicação em nuvem ainda estão em revisão no [PR #126](https://github.com/dudanegreiro/EventFy/pull/126). Até sua integração, os passos de implantação acima são locais.
+- O agendamento de expiração e finalização no ambiente implantado também depende da integração da EVT-38 (#58).
+- A release `v1.0.0` depende do [PR #149](https://github.com/dudanegreiro/EventFy/pull/149); a tag existente continua apontando para `9ce40a8`.
+- A conferência por uma pessoa de fora do projeto ainda deve ser registrada na seção 12.2 de `OPERACAO.md`.

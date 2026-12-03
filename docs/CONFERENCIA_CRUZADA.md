@@ -1,17 +1,24 @@
-# Conferencia cruzada - baseline pos-PR94
+# Conferência cruzada — pacote de entrega
 
-Atualizacao da conferencia entre requisitos, arquitetura, API, banco, prototipo, testes e operacao. A evidencia foi conferida contra o commit `5e15fa1`, merge da PR #94.
+Esta conferência avalia o código de `main` no commit `66cc586` (03/12/2026). A documentação deste pacote foi alinhada a essa baseline. A atualização da matriz de requisitos está no PR #151 e deve ser integrada antes deste PR.
 
-| Evidencia | Fontes comparadas | Resultado |
-|---|---|---|
-| Entrada e contrato da API | `api/eventfy_api/main.py`, `docs/API.md`, `README.md` | Conforme: FastAPI, `/api/health`, autenticacao Bearer e rotas de catalogo, eventos e reservas sao documentados no mesmo contrato. |
-| Esquema e migracoes | `db/migrations/V1..V5`, `docs/DATABASE.md`, `scripts/db-setup.ps1` | Conforme: migracoes aplicadas em ordem, com checksum e V5 vinculando blocos de agenda a reservas. |
-| Testes e dados | `tests/conftest.py`, `tests/`, `TESTES.md` | Conforme: o banco de teste e recriado e V1 a V5 sao reaplicadas; a suite esperada e 18 testes aprovados. |
-| Instalacao e operacao | `README.md`, `docs/README_ENTREGA.md`, `requirements-dev.txt` | Conforme: pre-requisitos, versoes, instalacao, migracao, testes, execucao e encerramento usam os comandos atuais. |
-| Variaveis de ambiente | `.env.example`, `README.md`, `docs/API.md` | Conforme: exemplos sao placeholders; nenhum segredo ou dado pessoal real e versionado. |
-| Baseline e changelog | `CHANGELOG.md`, `docs/README_ENTREGA.md` | Conforme: ambos identificam `5e15fa1` e a pilha V1 a V5. |
-| Limites da entrega | `docs/REQUISITOS.md`, `ARQUITETURA.md`, `README.md` | Conforme: escopo implementado e funcionalidades ainda pendentes nao sao apresentados como equivalentes. |
+| Evidência | Fontes comparadas | Como conferir | Resultado |
+|---|---|---|---|
+| Contrato da API | `api/eventfy_api/main.py`, `docs/API.md` | Compare os métodos e caminhos registrados no código e na tabela da API; o script `scripts/conferir-fatos.py` automatiza a comparação | 36 rotas no código e 36 entradas na tabela. A descrição do health check informa que ele testa a conexão com PostgreSQL e retorna `200` ou `503`. |
+| Esquema e migrações | `db/migrations/`, `docs/DATABASE.md`, `docs/OPERACAO.md` | Compare os arquivos versionados com os procedimentos e a descrição do esquema | O `main` contém V1 a V8. A documentação agora inclui a tentativa de login (V7) e a permissão de evento com início igual ao fim (V8); a V6 de moderação também existe. |
+| Variáveis de ambiente | `api/eventfy_api/config.py`, `.env.example`, `docs/OPERACAO.md` | Compare os nomes do exemplo com os campos de `Settings` | As seis variáveis do `.env.example` correspondem a campos de `Settings`. `DURACAO_TOKEN_MINUTOS` é opcional, tem padrão 30 e está documentada no manual de operação. |
+| Testes | CI do PR #148, `tests/`, `TESTES.md` | Consulte a execução de CI da baseline e use um banco PostgreSQL descartável para reproduzir | A execução de CI do PR #148 passou com `167 passed` e uma advertência. A suíte recria o schema; não use um banco com dados necessários. |
+| Requisitos e escopo | `docs/REQUISITOS.md`, `docs/MATRIZ-ESCOPO.md` | Confira os IDs, estados, evidências e totais da matriz | A matriz cobre 58 itens. Sua atualização para o commit `66cc586`, incluindo as evidências de moderação, está no PR #151, base desta entrega. |
+| Instalação e operação | `README.md`, `docs/README_ENTREGA.md`, `docs/OPERACAO.md`, `docs/DATABASE.md` | Siga os comandos de instalação, migração, verificação, backup e restauração | Os passos locais apontam para os scripts e procedimentos versionados. A implantação em nuvem ainda não está no `main`; veja as pendências abaixo. |
+| Arquitetura e plataforma | `ARQUITETURA.md`, `docs/PLATAFORMA-IMPLANTACAO.md`, `docs/AMBIENTES.md` | Compare as decisões e os ambientes documentados com os componentes da aplicação | A plataforma escolhida é Render e as consequências estão documentadas. A existência da decisão não significa que a aplicação já esteja publicada. |
+| Dados pessoais e encerramento | `DADOS-PESSOAIS.md`, `docs/OPERACAO.md`, `docs/DATABASE.md`, scripts de backup/restauração | Confira a classificação dos backups e a sequência de encerramento seguro | O manual orienta backup restrito, restauração em banco isolado, revogação de credenciais e encerramento. A periodicidade e a retenção de backups ainda dependem de decisão da equipe e validação jurídica. |
+| Versão e changelog | `CHANGELOG.md`, `api/eventfy_api/config.py`, tag remota `v1.0.0` | Compare a baseline, a versão padrão e o destino da tag | A tag remota `v1.0.0` ainda aponta para `9ce40a8`, não para esta baseline. A preparação da versão e a substituição da tag estão pendentes no PR #149; este documento não declara uma release publicada. |
 
-## Resultado
+## Pendências que não fazem parte desta baseline
 
-A documentação está alinhada com a `main` pós-PR #94. Qualquer mudança de esquema, contrato, variável ou comando deve atualizar esta tabela e o documento correspondente no mesmo PR.
+- O procedimento repetível de implantação em nuvem e a publicação estão em revisão no [PR #126](https://github.com/dudanegreiro/EventFy/pull/126). Até a integração, este pacote documenta a implantação local.
+- A substituição da tag de release depende do [PR #149](https://github.com/dudanegreiro/EventFy/pull/149). Não use a tag antiga como prova de que a versão atual está publicada.
+- A validação do manual por uma pessoa de fora do projeto continua pendente em `docs/OPERACAO.md`, seção 12.2.
+- A periodicidade de backup e os prazos de retenção precisam de decisão da equipe e validação jurídica.
+
+O helper [`scripts/conferir-fatos.py`](../scripts/conferir-fatos.py) permite repetir a conferência de commit, migrações, rotas, variáveis e links a partir da raiz do repositório. A aprovação independente desta documentação deve ser registrada na revisão do PR que a entrega.
