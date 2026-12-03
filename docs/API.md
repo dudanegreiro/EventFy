@@ -104,8 +104,8 @@ Não registre senha, token Bearer, cookie de sessão, chave JWT, corpo de autent
 | `PATCH` | `/api/eventos/{id}` | Organizador titular | Atualiza nome e descricao; periodo e local nao mudam enquanto houver reserva ativa |
 | `DELETE` | `/api/eventos/{id}` | Organizador titular | Desativa logicamente o evento se nao houver reserva ativa |
 | `POST` | `/api/reservas` | Organizador | Solicita reserva em periodo disponivel e registra auditoria |
-| `GET` | `/api/reservas` | Organizador ou prestador | Lista as reservas do ator autenticado |
-| `GET` | `/api/reservas/{id}` | Participante | Consulta reserva propria |
+| `GET` | `/api/reservas` | Organizador ou prestador | Lista as reservas do ator autenticado (o prestador ve somente as dos proprios servicos); `?status=` filtra por estado e um valor fora dos 8 estados devolve `422` |
+| `GET` | `/api/reservas/{id}` | Participante | Consulta reserva propria, com `nome_evento` e `nome_solicitante`; quem nao participa recebe `403` |
 | `POST` | `/api/reservas/{id}/analise` | Prestador titular | Transita de `SOLICITADA` para `EM_ANALISE` |
 | `POST` | `/api/reservas/{id}/decisao` | Prestador titular | Aprova ou recusa; recusa exige justificativa com 10 caracteres ou mais |
 | `POST` | `/api/reservas/{id}/confirmacao` | Organizador titular | Confirma aprovacao em ate 48 horas, sob bloqueio transacional da reserva |
