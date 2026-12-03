@@ -9,7 +9,7 @@
 | Apoio técnico | Igor Anicezio Oliveira |
 | Data da solicitação | 19/11/2026 |
 | Origem | Solicitação registrada por Gustavo Bringel na issue #60 do GitHub, classificada como `documentation`, `P1` e `maintenance` |
-| Situação da decisão | Aprovada para planejamento; implementação condicionada à confirmação da data efetiva e do escopo contratual |
+| Situação da decisão | Implementada no PR #146 (EVT-41, #61), com a migração V9. Data efetiva confirmada: 2026-12-02 |
 
 ## 1. Registro da necessidade
 
@@ -270,3 +270,13 @@ Para validar a entrega:
 5. Revisar os cenários de falha e as mitigações com o apoio técnico.
 6. Validar que nenhuma seção propõe alterar o SLA de 48 horas.
 7. Executar o teste automatizado `tests/test_evt40_adaptive_change_doc.py`.
+
+## 10. Registro da implementação
+
+| Item | Registro |
+|---|---|
+| Implementação | PR #146 (EVT-41, #61) |
+| Migração aplicada | `V9`, que grava o prazo contratual e a política em cada reserva e preenche as reservas existentes com 45 dias (`pma-45d-v1`) |
+| Políticas | `pma-45d-v1` (45 dias) antes da data efetiva e `pma-60d-v2` (60 dias) a partir dela |
+| Data efetiva confirmada | 2026-12-02 |
+| SLA de 48 horas | Não foi alterado |
