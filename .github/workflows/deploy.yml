@@ -80,7 +80,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          git fetch origin main --tags
+           git fetch --force origin main --tags
 
           if [ "$EVENT_NAME" = "push" ]; then
             AMBIENTE="producao"
