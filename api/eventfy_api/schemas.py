@@ -357,6 +357,9 @@ class ReservationResponse(BaseModel):
     observacao: str | None = None
     motivo_recusa: str | None = None
     criado_em: datetime
+    prazo_contratual_dias: Literal[45, 60]
+    prazo_contratual_politica: Literal["pma-45d-v1", "pma-60d-v2"]
+    prazo_contratual_fim: datetime
     nome_evento: str | None = None
     nome_solicitante: str | None = None
 
