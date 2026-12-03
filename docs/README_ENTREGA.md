@@ -75,7 +75,7 @@ Siga a sequência da seção 11 de [`OPERACAO.md`](./OPERACAO.md): comunique o e
 
 ## Limites e dependências pendentes
 
-- A escolha do Render está documentada, mas o procedimento repetível de implantação e a publicação em nuvem ainda estão em revisão no [PR #126](https://github.com/dudanegreiro/EventFy/pull/126). Até sua integração, os passos de implantação acima são locais.
-- O agendamento de expiração e finalização no ambiente implantado também depende da integração da EVT-38 (#58).
+- O procedimento repetível de implantação no Render foi integrado pelo [PR #126](https://github.com/dudanegreiro/EventFy/pull/126) e está em [`OPERACAO.md`](./OPERACAO.md), seção 8.3 (`render.yaml` e `.github/workflows/deploy.yml`). A publicação em nuvem depende de criar o serviço e os segredos no Render e no GitHub; até isso ser feito, os passos acima são locais.
+- A rotina de expiração e finalização (`scheduled_jobs`, EVT-38, #58) está no `main`. No ambiente implantado, ela ainda precisa ser agendada no provedor.
 - A release `v1.0.0` depende do [PR #149](https://github.com/dudanegreiro/EventFy/pull/149); a tag existente continua apontando para `9ce40a8`.
 - A conferência por uma pessoa de fora do projeto ainda deve ser registrada na seção 12.2 de `OPERACAO.md`.

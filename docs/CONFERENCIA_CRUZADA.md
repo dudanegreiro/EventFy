@@ -16,7 +16,7 @@ Esta conferência avalia o código de `main` no commit `66cc586` (03/12/2026). A
 
 ## Pendências que não fazem parte desta baseline
 
-- O procedimento repetível de implantação em nuvem e a publicação estão em revisão no [PR #126](https://github.com/dudanegreiro/EventFy/pull/126). Até a integração, este pacote documenta a implantação local.
+- O procedimento repetível de implantação em nuvem foi integrado depois desta conferência, pelo [PR #126](https://github.com/dudanegreiro/EventFy/pull/126) (`docs/OPERACAO.md`, seção 8.3). A publicação depende de criar o serviço e os segredos no Render e no GitHub.
 - A substituição da tag de release depende do [PR #149](https://github.com/dudanegreiro/EventFy/pull/149). Não use a tag antiga como prova de que a versão atual está publicada.
 - A validação do manual por uma pessoa de fora do projeto continua pendente em `docs/OPERACAO.md`, seção 12.2.
 - A periodicidade de backup e os prazos de retenção precisam de decisão da equipe e validação jurídica.
