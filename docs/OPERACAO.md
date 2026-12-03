@@ -2,9 +2,9 @@
 
 Este manual orienta quem precisa operar o EventFy sem conhecer o código: instalar, iniciar, verificar, parar, fazer backup, restaurar, atualizar a versão, tratar um incidente e encerrar o sistema com segurança. Origem: EVT-39 (#59), conforme o capítulo 14.
 
-**Situação descrita:** commit `0432bea` do `main`, em 02/12/2026, em Windows com PowerShell e Python 3.14. O ensaio completo foi feito em 01/12 e repetido em 02/12 nas partes que mudaram (seção 12.1). A implantação em uma plataforma de nuvem ainda não existe; a seção 8.3 lista o que falta. O que depende de trabalho em andamento está marcado como **Pendente** e reunido na seção 12.
+**Situação descrita:** operação local em Windows com PowerShell e Python 3.14 (ensaio completo em 01/12 e repetido em 02/12 no commit `0432bea`, seção 12.1) e procedimento repetível de implantação em nuvem no Render ([seção 8.3](#83-procedimento-repetível-de-implantação-em-nuvem-evt-35--55)). O que depende de trabalho em andamento está marcado como **Pendente** e reunido na seção 12.
 
-Documentos relacionados: [`README.md`](../README.md) (visão geral), [`DATABASE.md`](./DATABASE.md) (banco), [`API.md`](./API.md) (rotas e códigos de erro), [`ARQUITETURA.md`](../ARQUITETURA.md) (decisões) e [`DADOS-PESSOAIS.md`](../DADOS-PESSOAIS.md) (tratamento de dados).
+Documentos relacionados: [`README.md`](../README.md) (visão geral), [`DATABASE.md`](./DATABASE.md) (banco), [`API.md`](./API.md) (rotas e códigos de erro), [`AMBIENTES.md`](./AMBIENTES.md) (ambientes dev/homolog/prod), [`PLATAFORMA-IMPLANTACAO.md`](./PLATAFORMA-IMPLANTACAO.md) (`ADR-05` / Render), [`ARQUITETURA.md`](../ARQUITETURA.md) (decisões) e [`DADOS-PESSOAIS.md`](./../DADOS-PESSOAIS.md) (tratamento de dados).
 
 ## 1. Como usar este manual
 
@@ -17,11 +17,11 @@ Documentos relacionados: [`README.md`](../README.md) (visão geral), [`DATABASE.
 | Componente | O que é | Porta | Como saber que está no ar |
 |---|---|---|---|
 | **PostgreSQL 17** | Banco de dados relacional, com as extensões `btree_gist` e `pgcrypto` | 5432 | `psql -h 127.0.0.1 -U <usuário> -d <banco> -c "SELECT 1"` retorna uma linha |
-| **API EventFy** | FastAPI executada pelo Uvicorn | 8000 | `GET /api/health` responde `200` com `"status": "ok"` e `"database": "ok"` |
+| **API EventFy** | FastAPI executada pelo Uvicorn | 8000 | `GET /api/health` responde `200` com `"status": "ok"`, `"database": "ok"`, `"version"` e `"environment"` (`503` se o banco cair) |
 | **Interface** | Arquivos estáticos da pasta `prototipo/`, servidos por `python -m http.server` | 5500 | A página inicial abre em `http://127.0.0.1:5500/` |
 | **Anexos** | Arquivos enviados pelos prestadores, gravados em disco | — | A pasta `LOCAL_DOS_ARQUIVOS` existe e é gravável |
 
-**O que o `GET /api/health` informa.** Ele consulta o banco a cada chamada e devolve a situação, a versão (`VERSAO_APP`) e o ambiente (`AMBIENTE`):
+**O que o `GET /api/health` informa.** Desde a `EVT-37` (`#57`), ele consulta o banco a cada chamada e devolve a situação, a versão (`VERSAO_APP`) e o ambiente (`AMBIENTE`), além do cabeçalho `X-Request-ID`:
 
 | Resposta | Significado |
 |---|---|
@@ -31,7 +31,7 @@ Documentos relacionados: [`README.md`](../README.md) (visão geral), [`DATABASE.
 
 O health check não prova que o login funciona. A verificação completa continua sendo a de três níveis da seção 6.2.
 
-**Origens aceitas pela API (CORS).** A interface só funciona se for servida em `http://localhost` ou `http://127.0.0.1` nas portas **5500** ou **5173**. Abrir `index.html` diretamente (`file://`) não funciona.
+**Origens aceitas pela API (CORS).** A API lê a variável `CORS_ORIGINS` (lista separada por vírgula). O padrão local aceita `http://localhost` e `http://127.0.0.1` nas portas **5500** e **5173**; abrir `index.html` diretamente (`file://`) não funciona. Para demonstração contra ambiente público mantendo a interface local (`#65`), inclua a origem local em `CORS_ORIGINS` ou configure `window.EVENTFY_API_URL` apontando para a URL pública da API.
 
 **Expiração automática de reservas.** Não há processo agendado integrado ao `main` (Pendente, seção 12). Hoje o prazo de 48 horas é verificado quando a reserva é consultada ou alterada, e um administrador pode acionar uma varredura com `POST /api/jobs/reservas/expiracoes`.
 
@@ -253,11 +253,61 @@ O banco `eventfy_demo` pode ser reposto com `.\scripts\restore-demo-data.ps1 -Co
 3. Se a versão nova aplicou migrações, restaure o backup feito em 8.1 pelo procedimento da seção 7.3. **Os dados criados depois do backup serão perdidos**; avalie isso antes de decidir.
 4. Inicie a API e verifique (6.2).
 
-### 8.3 Ambientes e plataforma de implantação (em parte Pendente)
+### 8.3 Procedimento repetível de implantação em nuvem (EVT-35 / #55)
 
-Já estão definidos no `main`: os ambientes de desenvolvimento, homologação e produção ([`AMBIENTES.md`](./AMBIENTES.md), EVT-33, #53), a plataforma de implantação, o Render ([`PLATAFORMA-IMPLANTACAO.md`](./PLATAFORMA-IMPLANTACAO.md), EVT-34, #54), e o health check com versão, ambiente e logs estruturados (EVT-37, #57), que serve ao monitoramento.
+Este procedimento automatiza e padroniza a publicação do EventFy em **homologação** e **produção** no **Render** ([`PLATAFORMA-IMPLANTACAO.md`](./PLATAFORMA-IMPLANTACAO.md), `ADR-05`), usando [`render.yaml`](../render.yaml), [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml), [`scripts/deploy_preflight.py`](../scripts/deploy_preflight.py) e [`scripts/db_setup.py`](../scripts/db_setup.py). O arquivo [`OPERACAO.md`](../OPERACAO.md) na raiz redireciona diretamente para esta seção para manter um único manual operacional.
 
-Ainda não estão integrados: o procedimento repetível de implantação (EVT-35, #55) e o agendamento da expiração no ambiente implantado (EVT-38, #58). Por isso não há endereço público em uso. Quando forem integrados, esta seção deve ser completada com o endereço de cada ambiente e o processo de publicação.
+#### Identificação exata do artefato implantado
+
+| Ambiente | Identificador obrigatório | Origem permitida | Conferência automática |
+|---|---|---|---|
+| **Homologação** | Commit SHA completo (40 caracteres) no `main` | Exclusivamente commits ancestrais de `origin/main` | `git merge-base --is-ancestor`, manifesto `deploy-manifest.json` e `version` em `/api/health` |
+| **Produção** | **Tag SemVer anotada `vX.Y.Z`** no `main` | Tag sobre commit validado em homologação | API Render com `"commitId": COMMIT_SHA` + verificação estrita `payload.version == EXPECTED_VERSION` em `/api/health` |
+
+> **Atenção à tag `v1.0.0` (#64 / #65):** caso já exista uma tag `v1.0.0` antiga no remoto apontando para commit anterior ao corte final, recrie/mova a tag somente no fechamento da release (`#64`) para garantir que o gatilho `v*.*.*` publique exatamente o artefato final.
+
+#### Pré-requisitos e segredos (sem credenciais no repositório)
+
+1. **Blueprint no Render (`render.yaml`):** PostgreSQL 17 (`eventfy-db`), Web Service (`eventfy-api`, `autoDeploy: false`) e disco persistente em `/var/data/eventfy/uploads`. Em homologação, use `plan: starter` sempre que validar persistência de anexos (`LOCAL_DOS_ARQUIVOS`) ou camada gratuita para ensaios sem disco persistente.
+2. **Variáveis no cofre do Render (nunca versionadas):** `URL_DO_BANCO` (`fromDatabase`), `CHAVE_SECRETA_JWT` (>= 32 caracteres aleatórios exclusivos do ambiente), `LOCAL_DOS_ARQUIVOS=/var/data/eventfy/uploads`, `AMBIENTE` (`homologacao` \| `producao`), `VERSAO_APP` (exatamente a tag `vX.Y.Z` ou SHA alvo), `DURACAO_TOKEN_MINUTOS=30`, `NIVEL_LOG=INFO` e `CORS_ORIGINS` (origens HTTPS/locais separadas por vírgula).
+3. **Secrets do GitHub Environment (`homologacao` e `producao`):**
+   - `RENDER_API_KEY` e `RENDER_SERVICE_ID` (preferencial: dispara o deploy exatamente para `commitId = COMMIT_SHA`), ou `RENDER_DEPLOY_HOOK_URL` (fallback validado pela verificação estrita de `version` na Etapa 5);
+   - `APP_HEALTH_URL` (URL pública do `/api/health`, ex.: `https://eventfy-api.onrender.com/api/health`).
+4. **Frontend na demonstração (`#65`):** como `render.yaml` publica a API e os arquivos estáticos em `prototipo/` são servidos localmente ou em host estático separado, configure `window.EVENTFY_API_URL` apontando para a URL pública da API e inclua a origem da interface em `CORS_ORIGINS`.
+
+#### Ordem obrigatória de implantação (zero configuração parcial)
+
+```text
+1. Build ──▶ 2. Configuração (fail-fast) ──▶ 3. Arquivos/Storage ──▶ 4. Migrações SQL ──▶ 5. Start & Health/Versão
+```
+
+1. **Build:** `python -m pip install --upgrade pip && pip install -r requirements.txt && python -m compileall -q api scripts`.
+2. **Configuração fail-fast:** `python scripts/deploy_preflight.py --check-config --check-blueprint render.yaml` valida variáveis obrigatórias, rejeita placeholders e bloqueia `CHAVE_SECRETA_JWT < 32` caracteres antes de qualquer alteração.
+3. **Arquivos e armazenamento:** `python scripts/deploy_preflight.py --ensure-storage` confirma montagem e permissão de escrita em `LOCAL_DOS_ARQUIVOS` (`/var/data/eventfy/uploads`).
+4. **Migrações SQL transacionais:** `python scripts/db_setup.py` aplica `V1..Vn` em transações individuais com checksum SHA-256 em `public.schema_migrations` (no CI pré-deploy roda **duas vezes** em PostgreSQL 17 efêmero para provar idempotência).
+5. **Inicialização, deploy por commit e verificação:** o Render só troca o tráfego após `healthCheckPath: /api/health` responder `200`, e o workflow `.github/workflows/deploy.yml` confere `status == "ok"`, `database == "ok"` **e** `version == EXPECTED_VERSION` (pegando tanto deploy do commit errado quanto esquecimento de `VERSAO_APP`).
+
+Se qualquer etapa de 1 a 4 falhar, o processo aborta antes de tocar o tráfego de produção (produção permanece intacta na versão anterior, sem configuração parcial). Se a Etapa 5 falhar, a troca de tráfego é rejeitada ou o rollback segue a seção 8.2 e o padrão **expand-contract** das migrações.
+
+#### Passo a passo repetível (executável por outra pessoa)
+
+1. Confirme o commit desejado no `main` (`git fetch origin && git rev-parse origin/main`) com `CI` verde.
+2. **Homologação (Actions):** abra **Actions -> `Deploy Repetivel (EVT-35)` -> `Run workflow`**, escolha `ambiente: homologacao`, cole o `commit SHA` em `referencia` e execute primeiro com `executar_deploy: false` (*dry-run*, gera `deploy-manifest.json`) ou `true` para publicar e validar `/api/health`.
+3. **Produção (Tag SemVer após homologação aprovada):** ajuste `VERSAO_APP` no Render para `vX.Y.Z` (ex.: `v1.0.0`), crie e envie a tag anotada sobre o commit do `main`:
+   ```sh
+   git tag -a v1.0.0 -m "Release v1.0.0 - EventFy"
+   git push origin v1.0.0
+   ```
+4. **Reprodução local equivalente (mesma ordem):**
+   ```sh
+   python scripts/deploy_preflight.py --check-config --ensure-storage --check-blueprint render.yaml
+   python scripts/db_setup.py
+   python -m uvicorn eventfy_api.main:app --app-dir api --host 0.0.0.0 --port 8000
+   ```
+
+#### Registro de evidência operacional
+
+Ao concluir uma publicação, registre: data/hora UTC, operador (`@github`), ambiente (`homologacao` \| `producao`), tag/commit SHA exato, última migração aplicada (`V<n>`), link do run `Deploy Repetivel (EVT-35)` + artefato `deploy-manifest.json` e resposta completa de `GET /api/health`.
 
 ## 9. Incidentes: procedimento inicial
 
@@ -341,7 +391,8 @@ O critério "uma pessoa de fora consegue seguir o manual" **só se cumpre quando
 
 | Item | Depende de |
 |---|---|
-| Procedimento de implantação e endereço de cada ambiente (8.3) | EVT-35 (#55) |
-| Processo agendado de expiração e finalização (2, 9.2) | EVT-21 (#41) e EVT-38 (#58) |
+| Provisionamento efetivo das credenciais no painel do Render/GitHub Environments (`RENDER_API_KEY`, `RENDER_SERVICE_ID`, `APP_HEALTH_URL`) e ensaio final de produção | EVT-45 (`#65`) |
+| Recriação da tag `v1.0.0` sobre o commit final de release na `main` | EVT-44 (`#64`) |
+| Processo agendado de expiração e finalização (2, 9.2) | EVT-21 (`#41`) e EVT-38 (`#58`) |
 | Periodicidade do backup e retenção (7.2, 11) | Definição da equipe e validação jurídica, conforme `DADOS-PESSOAIS.md` |
 | Canal e horário de atendimento (10) | Definição da equipe |

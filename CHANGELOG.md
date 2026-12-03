@@ -13,6 +13,7 @@ Baseline desta atualização: `66cc586`, merge da PR #148, com API FastAPI, aute
 > Rascunho de release; nenhuma tag é criada por esta alteração.
 
 ### Adicionado
+- EVT-35 (#55) — Procedimento repetível de implantação consolidado em `docs/OPERACAO.md` (com entrada `OPERACAO.md`), blueprint `render.yaml`, workflow `.github/workflows/deploy.yml` com deploy por commit e verificação de versão no `/api/health`, `scripts/deploy_preflight.py` e suporte a `CORS_ORIGINS`.
 - EVT-14 (#34) — Cadastro, listagem, edição e desativação de eventos pelo organizador, com proteção de reservas ativas e migração V8 que permite evento com início igual ao fim.
 - EVT-28 (#48) — Política de proteção de segredos, evidência de auditoria do histórico Git e plano de resposta a vazamento em `docs/SEGURANCA-SEGREDOS.md`, além da verificação automatizada `.github/workflows/secrets-check.yml`.
 - EVT-42 (#62) — Refatoração do módulo de anexos (`api/eventfy_api/attachments.py`) extraído de `api/eventfy_api/main.py` sem alteração de contrato externo, protegido pela suíte de testes e coberto em `tests/test_attachments.py`.
