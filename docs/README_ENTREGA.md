@@ -4,7 +4,7 @@ Esta documentação descreve como obter, instalar, operar, evoluir e desativar a
 
 ## Estado da baseline
 
-A baseline contém a API FastAPI, autenticação com bloqueio de login, moderação administrativa, migrações V1 a V8, PostgreSQL 17 e o protótipo ligado à API. O contrato está em [`API.md`](./API.md).
+A baseline contém a API FastAPI, autenticação com bloqueio de login, moderação administrativa, as migrações versionadas de `db/migrations/`, PostgreSQL 17 e o protótipo ligado à API. O contrato está em [`API.md`](./API.md).
 
 A tag remota `v1.0.0` ainda aponta para o commit antigo `9ce40a8`. A preparação da versão e a substituição dessa tag estão pendentes no [PR #149](https://github.com/dudanegreiro/EventFy/pull/149); por isso, a tag não identifica a baseline descrita aqui.
 
@@ -42,7 +42,7 @@ createdb -h 127.0.0.1 -U postgres --owner=eventfy_dev eventfy
 .\scripts\db-setup.ps1 -Username eventfy_dev
 ```
 
-No banco vazio da baseline, o script aplica as migrações V1 a V8. Inicie e confira a API:
+No banco vazio, o script aplica todas as migrações de `db/migrations/`, em ordem. Inicie e confira a API:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn eventfy_api.main:app --app-dir api --env-file .env --reload
