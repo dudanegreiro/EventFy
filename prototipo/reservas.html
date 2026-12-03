@@ -12,6 +12,21 @@
   <p class="eyebrow" id="list-eyebrow">RESERVAS</p>
   <h1 id="list-title">Reservas</h1>
   <a class="button" id="new-reservation" href="catalogo.html" hidden>Nova reserva</a>
+  <div class="filters">
+    <label for="status-filter">Filtrar por estado
+      <select id="status-filter">
+        <option value="">Todos os estados</option>
+        <option value="SOLICITADA">Solicitada</option>
+        <option value="EM_ANALISE">Em análise</option>
+        <option value="APROVADA">Aprovada</option>
+        <option value="CONFIRMADA">Confirmada</option>
+        <option value="RECUSADA">Recusada</option>
+        <option value="CANCELADA">Cancelada</option>
+        <option value="EXPIRADA">Expirada</option>
+        <option value="FINALIZADA">Finalizada</option>
+      </select>
+    </label>
+  </div>
   <p class="muted" id="list-loading" role="status">Carregando reservas...</p>
   <p class="form-error" id="list-error" role="alert" hidden></p>
   <ul class="history-list" id="reservation-list"></ul>
