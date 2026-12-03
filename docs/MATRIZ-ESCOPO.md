@@ -2,7 +2,7 @@
 
 > **Issue:** [#66 — EVT-46: Avaliar escopo entregue contra requisitos](https://github.com/dudanegreiro/EventFy/issues/66)
 >
-> **Posição avaliada:** `main` no commit `00efc98` (02/12/2026). Pull requests abertos aparecem como evidência pendente e **não** contam como entrega.
+> **Posição avaliada:** `main` no commit `66cc586` (03/12/2026). Pull requests abertos aparecem como evidência pendente e **não** contam como entrega.
 >
 > **Fonte dos requisitos:** [`docs/REQUISITOS.md`](./REQUISITOS.md) (HU, RF, RNF, RE e RN).
 
@@ -38,7 +38,7 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 | HU-10 | Avaliação após finalização | Verificado | `POST` e `GET /api/reservas/{id}/avaliacao`; testes de `tests/test_avaliacao.py` (nota de 1 a 5, uma só avaliação, só o organizador titular, só reserva `FINALIZADA`, entrada inválida sem gravar nada); tela `avaliar.html` | A tela não tem teste automatizado próprio; a regra é verificada na API. |
 | HU-11 | Pagamento online | Fora de escopo | Backlog, item 11 | — |
 | HU-12 | Anexos de serviço | Verificado | `POST /api/servicos/{id}/arquivos`; testes `test_service_management_catalog_filters_and_file_lifecycle` e `test_file_upload_rejects_mime_mismatch_and_oversized_content` | Os arquivos ficam no diretório `LOCAL_DOS_ARQUIVOS`, fora do banco (RE-04). |
-| HU-13 | Contas e moderação | Parcial | `PATCH /api/admin/usuarios/{id}/status`; testes `test_moderation_deactivates_provider_services_and_revokes_sessions` e `test_inactive_user_cannot_login_or_use_an_existing_token`; migração V6 | A desativação de conta está verificada: os serviços saem do catálogo, as sessões são revogadas, a auto-desativação e o motivo curto são recusados. Não têm teste a ocultação de publicação (`/api/admin/servicos/{id}/visibilidade`), as listagens administrativas e um não administrador recebendo 403 (TC-AUZ-05). |
+| HU-13 | Contas e moderação | Verificado | `PATCH /api/admin/usuarios/{id}/status`; testes `test_moderation_deactivates_provider_services_and_revokes_sessions`, `test_inactive_user_cannot_login_or_use_an_existing_token` e `tests/test_moderacao_acesso.py` (acesso às rotas administrativas, listagens, ocultação/restauração sem alterar reservas existentes e histórico de moderação); migração V6 | — |
 | HU-14 | Sugestão de nova data | Fora de escopo | Backlog, item 14 | — |
 
 ## 3. Requisitos funcionais
@@ -64,7 +64,7 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 | RF17 | Avaliação de serviços | Verificado | Ver HU-10 | O schema recusa o campo `comentario` (`422`), como pede o requisito. |
 | RF18 | Histórico e auditoria | Verificado | Tabela `historico_reserva` com gatilho de imutabilidade; teste `test_organizer_provider_flow_records_immutable_history` | — |
 | RF19 | Anexos de serviço | Verificado | Ver HU-12 | — |
-| RF20 | Administração e moderação | Parcial | Ver HU-13 | Ver HU-13. |
+| RF20 | Administração e moderação | Verificado | Ver HU-13 | — |
 
 ## 4. Requisitos não funcionais
 
@@ -103,7 +103,7 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 | RN10 | Evento com reserva ativa | Verificado | Teste `test_event_management_enforces_active_reservation_rules` (`409 EVENT_HAS_ACTIVE_RESERVATIONS` ao mudar período ou local e ao desativar) | O teste usa uma reserva `SOLICITADA`. `EM_ANALISE`, `APROVADA` e `CONFIRMADA` também contam como ativas no código, mas não têm teste próprio. |
 | RN11 | Serviço com reserva ativa | Verificado | Teste `test_service_edits_respect_ownership_and_active_reservations` | — |
 | RN12 | Avaliação única | Verificado | `test_owner_rates_a_finalized_reservation_only_once`; restrição `UNIQUE` em `avaliacao.id_reserva` (V1) | — |
-| RN13 | Escopo do administrador | Parcial | Ver HU-13 | Ver HU-13. |
+| RN13 | Escopo do administrador | Verificado | Ver HU-13 | — |
 
 ## 7. Itens não entregues e justificativa
 
@@ -128,9 +128,9 @@ Cada decisão tomada sobre esses itens deve gerar uma linha na seção 12 de `RE
 
 | Status | HU | RF | RNF | RE | RN | Total |
 |---|---:|---:|---:|---:|---:|---:|
-| Verificado | 8 | 16 | 3 | 2 | 11 | 40 |
+| Verificado | 9 | 17 | 3 | 2 | 12 | 43 |
 | Implementado | 0 | 2 | 0 | 2 | 1 | 5 |
-| Parcial | 4 | 1 | 3 | 0 | 1 | 9 |
+| Parcial | 3 | 0 | 3 | 0 | 0 | 6 |
 | Em revisão | 0 | 0 | 0 | 0 | 0 | 0 |
 | Não verificado | 0 | 0 | 1 | 0 | 0 | 1 |
 | Não entregue | 0 | 1 | 0 | 0 | 0 | 1 |
