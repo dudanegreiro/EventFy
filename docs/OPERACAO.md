@@ -111,7 +111,7 @@ Resultado esperado: uma linha de 64 caracteres. Copie-a para `CHAVE_SECRETA_JWT`
    .\scripts\db-setup.ps1 -Username eventfy_dev
    ```
 
-   Resultado esperado, em um banco vazio: uma linha `Migracao V<n> aplicada` para cada arquivo de `db/migrations/` e, no fim, `Banco 'eventfy' pronto.` No estado descrito, são as versões V1 a V5 e V7 (a V6 não existe no `main`), e o banco fica com 3 usuários, 1 serviço e 3 reservas de demonstração. O comando pode ser repetido: versões já aplicadas aparecem como `ja aplicada`.
+   Resultado esperado, em um banco vazio: uma linha `Migracao V<n> aplicada` para cada arquivo de `db/migrations/` e, no fim, `Banco 'eventfy' pronto.` Na baseline avaliada, as migrações são V1 a V8; o banco fica com 3 usuários, 1 serviço e 3 reservas de demonstração. O comando pode ser repetido: versões já aplicadas aparecem como `ja aplicada`.
 
 6. **Iniciar e verificar** conforme as seções 6.1 e 6.2.
 
