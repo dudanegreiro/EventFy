@@ -53,6 +53,8 @@ from eventfy_api.schemas import (
     ModerationAuditEntry,
     ModerationChangeRequest,
     PublicService,
+    RatingCreate,
+    RatingResponse,
     ReservationCreate,
     ReservationCancellation,
     ReservationDecision,
@@ -1320,10 +1322,12 @@ def _reservation_for_user(
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
                r.motivo_recusa, r.criado_em, e.id_organizador,
-               e.data_inicio AS evento_data_inicio, s.id_prestador
+               e.data_inicio AS evento_data_inicio, s.id_prestador,
+               e.nome AS nome_evento, u.nome AS nome_solicitante
         FROM public.reserva AS r
         JOIN public.evento AS e ON e.id_evento = r.id_evento
         JOIN public.servico AS s ON s.id_servico = r.id_servico
+        JOIN public.usuario AS u ON u.id_usuario = r.id_solicitante
         WHERE r.id_reserva = %s AND r.ativo
         FOR UPDATE OF r
         """,
@@ -1628,8 +1632,13 @@ def create_reservation(
     return reservation
 
 
+# Estados aceitos no filtro da fila (?status=).
+RESERVATION_STATUS_PATTERN = "^(SOLICITADA|EM_ANALISE|APROVADA|CONFIRMADA|RECUSADA|CANCELADA|EXPIRADA|FINALIZADA)$"
+
+
 @app.get("/api/reservas", response_model=list[ReservationResponse])
 def list_reservations(
+    status: str | None = Query(default=None, pattern=RESERVATION_STATUS_PATTERN),
     user: dict[str, Any] = Depends(get_current_user),
     connection: psycopg.Connection = Depends(get_connection),
 ) -> list[dict[str, Any]]:
@@ -1652,13 +1661,17 @@ def list_reservations(
         f"""
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
-               r.motivo_recusa, r.criado_em
+               r.motivo_recusa, r.criado_em,
+               e.nome AS nome_evento, u.nome AS nome_solicitante
         FROM public.reserva AS r
         JOIN public.servico AS s ON s.id_servico = r.id_servico
+        JOIN public.evento AS e ON e.id_evento = r.id_evento
+        JOIN public.usuario AS u ON u.id_usuario = r.id_solicitante
         WHERE r.ativo AND {predicate}
+          AND (%s::varchar IS NULL OR r.status = %s::varchar)
         ORDER BY r.criado_em DESC, r.id_reserva DESC
         """,
-        (user["id_usuario"],),
+        (user["id_usuario"], status, status),
     ).fetchall()
 
 
@@ -1950,6 +1963,65 @@ def reservation_history(
         """,
         (reservation_id,),
     ).fetchall()
+
+
+@app.post(
+    "/api/reservas/{reservation_id}/avaliacao",
+    status_code=201,
+    response_model=RatingResponse,
+)
+def rate_reservation(
+    reservation_id: int,
+    request: RatingCreate,
+    user: dict[str, Any] = Depends(require_role("ORGANIZADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    """Registra a nota do organizador titular, uma unica vez (RF17, RN12)."""
+    reservation = _reservation_for_user(connection, reservation_id, user)
+    if reservation["status"] != "FINALIZADA":
+        raise ApiError(
+            409,
+            "RESERVATION_NOT_FINALIZED",
+            "Somente reservas finalizadas podem ser avaliadas.",
+        )
+    try:
+        return connection.execute(
+            """
+            INSERT INTO public.avaliacao (id_reserva, id_avaliador, nota)
+            VALUES (%s, %s, %s)
+            RETURNING id_avaliacao, id_reserva, nota, criado_em
+            """,
+            (reservation_id, user["id_usuario"], request.nota),
+        ).fetchone()
+    except UniqueViolation:
+        raise ApiError(
+            409,
+            "RESERVATION_ALREADY_RATED",
+            "Esta reserva ja foi avaliada.",
+        ) from None
+
+
+@app.get(
+    "/api/reservas/{reservation_id}/avaliacao",
+    response_model=RatingResponse,
+)
+def get_reservation_rating(
+    reservation_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    _reservation_for_user(connection, reservation_id, user)
+    rating = connection.execute(
+        """
+        SELECT id_avaliacao, id_reserva, nota, criado_em
+        FROM public.avaliacao
+        WHERE id_reserva = %s
+        """,
+        (reservation_id,),
+    ).fetchone()
+    if rating is None:
+        raise ApiError(404, "RATING_NOT_FOUND", "Esta reserva ainda nao foi avaliada.")
+    return rating
 
 
 @app.exception_handler(UniqueViolation)

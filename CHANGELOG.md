@@ -36,12 +36,14 @@ Baseline desta atualizacao: `5e15fa1`, merge da PR #94, com API FastAPI, autenti
 - EVT-01 (#21) — Quatro vistas arquiteturais, decisões de banco, anexos e autenticação e ambiente local com verificação da conexão ao PostgreSQL.
 - Esquema PostgreSQL 17, migrações versionadas, dados fictícios e script PowerShell para preparar o banco local.
 - EVT-46 (#66) — Matriz de escopo entregue em `docs/MATRIZ-ESCOPO.md`, com status e evidência de cada HU, RF, RNF, RE e RN.
+- EVT-15 (#35) — Fila do prestador com filtro por estado (`GET /api/reservas?status=`) e detalhe com nome do evento e do solicitante, na API e nas telas `reservas.html` e `em-analise.html`.
 - EVT-09 (#29) — Testes de concorrência na agenda (`tests/test_agenda_concorrente.py`, caso TC-AGD-04): duas e seis solicitações simultâneas ao mesmo período criam exatamente uma reserva e as demais recebem 409 `SCHEDULE_CONFLICT`; períodos adjacentes simultâneos são ambos criados.
 - Documentação de configuração e acesso ao banco pelo pgAdmin em `docs/DATABASE.md`.
 - EVT-43 (#63) — Medição do pagamento das dívidas técnicas em `ITERACOES.md`: linha do tempo da #91 (cerca de 29 min de esforço medido, nenhum retrabalho e lead time de 4 d 18 h 45 min), tempos de #89 e #90 (lead time de cerca de 7 d 8 h, um pedido de mudança na #90), situação de #92 e #93 e limitações da estimativa em pontos.
 - EVT-45 (#65) — Roteiro da review final em `docs/ROTEIRO-REVIEW-FINAL.md`, com health check como primeiro passo, dados fictícios, itens simulados declarados e plano de falha com segunda máquina.
 - API REST do fluxo principal com FastAPI, Psycopg 3, autenticação Bearer, catálogo, eventos, reservas e histórico auditável.
 - EVT-39 (#59) — Manual de operação para terceiros (`docs/OPERACAO.md`): instalação, início, verificação em três níveis, parada, backup e restauração segura, atualização e retorno, incidentes, contatos e encerramento seguro, ensaiado em um clone limpo. A validação por uma pessoa de fora e as partes de implantação em plataforma ficam pendentes.
+- EVT-18 (#38) — Avaliação única da reserva finalizada pelo organizador titular, com nota inteira de 1 a 5 e sem comentário (`/api/reservas/{id}/avaliacao`), e tela `avaliar.html`.
 - Cadastro de organizadores e prestadores, hash bcrypt de senhas e sessões JWT revogáveis com autorização por papel e titularidade.
 - EVT-47 (#67) — Retrospectiva do processo em `ITERACOES.md`: registro das Iterações 2, 3 e 4 (parcial), tabela de evidências por iteração, comparação com o `PROCESSO.md`, aderência e eficácia, velocidade e imprevistos, e quatro decisões propostas com dono e forma de conferir.
 - Catálogo de serviços com filtros, gerenciamento do prestador, disponibilidade e anexos validados.
