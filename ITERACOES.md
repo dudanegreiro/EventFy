@@ -10,7 +10,7 @@ Este arquivo registra, por iteração, **o que a equipe planejou, o que concluiu
 - Datas e horários estão em UTC, como o GitHub exibe. Dados coletados em **24/11/2026, por volta de 17h30 UTC**.
 - Quem atualiza: Thalita (@thalist), com apoio de todos (issues #31 e #67). Toda alteração entra por Pull Request revisado por outra pessoa.
 
-> **Estado deste arquivo:** atualizado em 01/12/2026, com dados coletados por volta de 20h30 UTC. As Iterações 2 e 3 estão registradas, a Iteração 4 está em andamento e a retrospectiva do processo (#67) foi escrita; a retrospectiva final deve ser reconferida em 03/12, depois da demonstração. Itens marcados com **[A CONFIRMAR]** dependem de uma resposta da equipe e não foram preenchidos por suposição.
+> **Estado deste arquivo:** atualizado em 03/12/2026, com dados coletados por volta de 9h UTC. As quatro iterações estão registradas, e a Iteração 4 foi fechada. A retrospectiva do processo (#67) recebeu os dados do fechamento; falta a observação do usuário na demonstração de 03/12. Itens marcados com **[A CONFIRMAR]** dependem de uma resposta da equipe e não foram preenchidos por suposição.
 
 ---
 
@@ -35,18 +35,27 @@ A demonstração precisa mostrar o fluxo principal funcionando de ponta a ponta:
 
 ---
 
-## Iteração 4 (29 de novembro a 3 de dezembro), em andamento
+## Iteração 4 (29 de novembro a 3 de dezembro)
 
 **Meta:** [A CONFIRMAR]. Proposta: o fluxo principal funcionando de ponta a ponta na demonstração de 03/12, com o `main` verde e a documentação de entrega pronta.
 
-**Situação em 01/12, às 20h30 UTC.** O quadro atribui 16 cartões a esta iteração: 1 em revisão, 10 em progresso e 5 a fazer. Nenhum está em "Finalizadas". Fonte: quadro, campo Iteração.
+**Situação no fechamento, em 03/12, às 9h UTC.** O quadro atribui 16 cartões a esta iteração: 13 em "Finalizadas", 2 em progresso (#59 e #67) e 1 em revisão (#58). Fonte: quadro, campo Iteração.
 
-- **Concluído até agora (com aprovação de outra pessoa):** a dívida #91 (3 pontos, PR #124) e, sem pontos, os PRs #118 (testes de autorização), #120 (testes de integração isolados), #123 (inventário de dados pessoais) e #130 (correção do CI).
-- **Integrados no `main` sem cumprir a Definição de Pronto:** os PRs #97 e #99 (interface), integrados pelo próprio autor com o pedido de mudança do Gustavo ainda sendo a última revisão.
-- **Integrados só em ramo intermediário:** os PRs #98, #100 e #101. O conteúdo do #101 (histórico e cancelamento pela API) **não está no `main`**, e a issue #27 foi fechada em 30/11 sem ele.
-- **Principal risco:** não há ambiente implantado; o GitHub não registra nenhuma implantação, e os PRs de ambientes e plataforma (#108, #109, #110 e #126) estão sem revisão.
+Foram integrados 51 PRs entre 29/11 e 03/12. Fonte: `gh pr list --state merged --search "merged:>=2026-11-29"` e as revisões de cada PR.
 
-**Resultado:** preencher em 03/12, com a observação do usuário na demonstração.
+- **No `main`, com aprovação de outra pessoa e sem pedido de mudança pendente:** 39 PRs: #102, #105, #108, #109, #110, #112, #114, #116 a #124, #126 a #136, #140 a #151.
+- **No `main`, com pedido de mudança de outra pessoa sem nova revisão:** 6 PRs. O #106, o #137 e o #138 tinham também uma aprovação; o #97 e o #99 (interface, integrados pelo próprio autor) e o #103 (integrado por quem pediu a mudança) não tinham.
+- **No `main`, sem revisão:** 2 PRs. O #153 substitui o #125 (EVT-40), que estava em conflito e tinha dois pedidos de mudança; o #154 leva ao `main` o conteúdo do #152, que foi aprovado.
+- **Só em ramo intermediário:** 4 PRs. O #98, o #100 e o #101 vêm da Iteração 3; o conteúdo do #101 chegou ao `main` pelo #136. O #152 foi integrado no ramo do #151, que já tinha entrado no `main`, e o conteúdo chegou pelo #154.
+- **Issues fechadas na iteração:** 32, entre elas as EVT-07, EVT-09 (#29), EVT-14, EVT-15, EVT-17, EVT-18, EVT-20, EVT-21, EVT-35, EVT-40, EVT-41, EVT-44, EVT-45, EVT-46 e EVT-48. Fonte: `gh issue list --state closed --search "closed:>=2026-11-29"`.
+- **Pendente no fechamento:**
+  - a publicação em produção: nenhum serviço foi criado no Render, e a tag `v1.0.0` ainda aponta para `9ce40a8`. A #64 foi fechada pelo PR #149 antes da recriação da tag;
+  - o agendamento da rotina de expiração e finalização no provedor (#58);
+  - a validação do manual por uma pessoa de fora (#59, `docs/OPERACAO.md`, seção 12.2);
+  - a auditoria de dependências no CI (#49), que depende da permissão `workflow`;
+  - a observação do usuário na demonstração (#67).
+
+**Resultado:** o `main` (`e89eaa5`) tem o fluxo principal pela tela, o gerenciamento de eventos, a fila do prestador, a avaliação, a moderação, a rotina de expiração e finalização, o prazo contratual versionado (`V9`), o procedimento de implantação e a versão `1.0.0` no código e no `CHANGELOG.md`. A integração contínua do `main` está verde nesse commit. A observação do usuário na demonstração: [A PREENCHER].
 
 ---
 
@@ -239,26 +248,26 @@ O tempo de trabalho dessas duas não foi medido: os PRs foram abertos 13 e 14 mi
 
 ## Retrospectiva do processo (#67)
 
-Esta seção compara o `PROCESSO.md` com o que a equipe realizou entre 19/11 e 01/12/2026. Os dados vêm das páginas dos 51 PRs abertos desde 19/11 (#69 a #131), das 47 revisões de outra pessoa que esses PRs receberam, das 8 execuções da integração contínua no `main`, do histórico do `main` e do quadro. Os horários estão em UTC. Dados coletados em **01/12/2026, por volta de 20h30 UTC**; a Iteração 4 só termina em 03/12, então os números dela são parciais e devem ser reconferidos depois da demonstração.
+Esta seção compara o `PROCESSO.md` com o que a equipe realizou entre 19/11 e 03/12/2026. Os dados vêm das páginas dos 51 PRs abertos desde 19/11 (#69 a #131), das 47 revisões de outra pessoa que esses PRs receberam, das 8 execuções da integração contínua no `main`, do histórico do `main` e do quadro. Os horários estão em UTC. Dados coletados em **01/12/2026, por volta de 20h30 UTC**. Em **03/12/2026, por volta de 9h UTC**, foram atualizados a coluna da Iteração 4, a velocidade, os imprevistos e a situação das decisões, com o fechamento da iteração; as linhas que citam só o período até 01/12 mantêm os dados daquela coleta.
 
 ### Evidências por iteração
 
-| Evidência | It. 1 (19 a 23/11) | It. 2 (23 a 26/11) | It. 3 (26 a 29/11) | It. 4 (29/11 a 03/12), parcial |
+| Evidência | It. 1 (19 a 23/11) | It. 2 (23 a 26/11) | It. 3 (26 a 29/11) | It. 4 (29/11 a 03/12) |
 |---|---:|---:|---:|---:|
 | Cartões atribuídos no quadro | 12 | 9 | 11 | 16 |
-| ... em "Finalizadas" | 11 | 3 | 6 | 0 |
-| PRs abertos na iteração | 7 | 9 | 29 | 6 |
-| PRs integrados na iteração | 1 | 11 | 7 | 10 |
-| ... no `main`, com aprovação de outra pessoa | 1 | 5 | 3 | 5 |
-| ... no `main`, sem aprovação | 0 | 1 | 2 | 0 |
-| ... no `main`, com pedido de mudança pendente | 0 | 0 | 1 | 2 |
-| ... só em ramo intermediário | 0 | 5 | 1 | 3 |
-| Espera até a primeira revisão (mediana) | 4 d 10 h | 20 h 22 min | 16 h 53 min | 12 h 46 min* |
-| Primeira revisão em até 24 h | 1 de 7 | 8 de 8 | 16 de 23 | 1 de 2* |
-| Pontos no `main` | 0 | 18 | 50 | 3 |
-| Pontos que cumprem a Definição de Pronto | 0 | 13 | 8 | 3 |
+| ... em "Finalizadas" | 11 | 3 | 6 | 13 |
+| PRs abertos na iteração | 7 | 9 | 29 | 28 |
+| PRs integrados na iteração | 1 | 11 | 7 | 51 |
+| ... no `main`, com aprovação de outra pessoa | 1 | 5 | 3 | 39 |
+| ... no `main`, sem aprovação | 0 | 1 | 2 | 2 |
+| ... no `main`, com pedido de mudança pendente | 0 | 0 | 1 | 6 |
+| ... só em ramo intermediário | 0 | 5 | 1 | 4 |
+| Espera até a primeira revisão (mediana) | 4 d 10 h | 20 h 22 min | 16 h 53 min | 3 h 14 min* |
+| Primeira revisão em até 24 h | 1 de 7 | 8 de 8 | 16 de 23 | 24 de 26* |
+| Pontos no `main` | 0 | 18 | 50 | 27 |
+| Pontos que cumprem a Definição de Pronto | 0 | 13 | 8 | 27 |
 
-\* Dos 6 PRs abertos na Iteração 4, 4 ainda não têm nenhuma revisão (#126, #128, #129 e #131), então a mediana tende a subir.
+\* Dos 28 PRs abertos na Iteração 4, 2 não receberam revisão (#153 e #154), e a mediana considera os 26 revisados. Na Iteração 4, "com pedido de mudança pendente" inclui 3 PRs que também tinham aprovação (#106, #137 e #138). Os 27 pontos são as dívidas #91 (3), #89 (5) e #90 (3), o EVT-07 (8), cujo conteúdo completo chegou ao `main` pelo PR #136, aprovado, e o EVT-09 (8), fechado em 03/12 com os testes dos PRs #114, #118, #120, #133, #145 e #148, todos aprovados.
 
 Fontes: `gh api repos/dudanegreiro/EventFy/pulls/<n>` e `.../reviews` de cada PR; quadro, campo Iteração; `git log --first-parent origin/main`. A contagem da Iteração 1 difere da tabela anterior (9 PRs, de 20 a 24/11) porque aqui as janelas seguem as datas do quadro.
 
@@ -278,6 +287,8 @@ Fontes: `gh api repos/dudanegreiro/EventFy/pulls/<n>` e `.../reviews` de cada PR
 | Definição de Pronto: critérios verificados por quem não escreveu, requisitos não funcionais verificados, rastreabilidade (seção 4) | 9 PRs declaram na descrição que **não executaram os testes** (#112, #113, #115, #117, #118, #119, #120, #121 e #122) e 3 têm o modelo de descrição em branco (#102, #111 e #127). Os RNFs não têm registro de verificação por item | Parcial |
 | Artefatos escritos a cada marco (seção 1.1) | Existem requisitos, arquitetura, contrato da API, matriz de testes, inventário de dados pessoais, manual de operação (PR #131 aberto) e este arquivo | Cumprido |
 
+**No fechamento da Iteração 4 (dados de 03/12):** dos 47 PRs integrados ao `main` na iteração, 39 (83%) tinham aprovação de outra pessoa sem pedido de mudança pendente, 6 entraram com pedido de mudança pendente e 2 sem revisão. Dos 28 PRs abertos na iteração, só o #152 teve base diferente de `main`. Das 67 revisões de outra pessoa feitas na iteração, 32 são da Thalita (48%), 17 do Gustavo, 12 do Igor, 6 do José e nenhuma da Eduarda. O `PROCESSO.md` continua com a última alteração em 13/11. A proteção do `main` continua sem confirmação: a consulta à API devolve 404.
+
 ### 2. Aderência e eficácia
 
 **Aderência.** A regra que mais pesa, a aprovação de outra pessoa antes de integrar, foi seguida em 70% dos PRs do `main`. A primeira revisão passou de uma mediana de 4 d 10 h na Iteração 1 para menos de 24 h nas seguintes: **26 de 40 PRs revisados (65%) receberam a primeira revisão em até 24 h**, contra 1 de 7 na Iteração 1. Parte dessa melhora vem de a Thalita ter feito 10 revisões entre 28/11 e 01/12.
@@ -290,7 +301,9 @@ Fontes: `gh api repos/dudanegreiro/EventFy/pulls/<n>` e `.../reviews` de cada PR
 - o conteúdo do PR #101 (histórico e cancelamento pela API) **ficou preso em ramo intermediário** e não chegou ao `main`, mas a issue #27 foi fechada;
 - o PR #87 (cadastro e perfil) foi integrado e depois **revertido** (#111), e a issue #33 continua fechada sem a edição de perfil.
 
-**Integração contínua.** O `main` só tem verificação automática desde o PR #104 (28/11): 8 execuções, 7 verdes e 1 vermelha. Na Iteração 1, não havia nenhuma.
+**Integração contínua.** O `main` só tem verificação automática desde o PR #104 (28/11): até 01/12, 8 execuções, 7 verdes e 1 vermelha. Na Iteração 1, não havia nenhuma. De 29/11 a 03/12, o workflow `ci` rodou 46 vezes no `main`: 32 verdes, 1 vermelha e 13 canceladas por um push mais novo (fonte: `gh run list --branch main --workflow ci.yml`). No commit `e89eaa5`, os checks `ci`, `quality` e `secrets-check` estão verdes.
+
+**Revisão no fechamento.** Na Iteração 4, a mediana até a primeira revisão caiu para **3 h 14 min**, e 24 dos 26 PRs revisados receberam a primeira revisão em até 24 h.
 
 **O que os dados não mostram.** Não mostram por que os pedidos de mudança foram integrados sem nova revisão (pode ser pressa, falta de aviso ou entendimento de que o ponto já estava resolvido); isso precisa ser perguntado ao grupo. Também não mostram o esforço em horas, que a equipe não registrou.
 
@@ -300,13 +313,13 @@ Fontes: `gh api repos/dudanegreiro/EventFy/pulls/<n>` e `.../reviews` de cada PR
 
 | Critério de contagem | Pontos | Parcela |
 |---|---:|---:|
-| Estão no `main` | 71 | 75% |
-| Cumprem a Definição de Pronto (aprovados por outra pessoa) | 24 | 25% |
-| Sem conclusão | 24 | 25% (EVT-07, 8; EVT-09, 8; dívida #89, 5; dívida #90, 3) |
+| Estão no `main` | 95 | 100% |
+| Cumprem a Definição de Pronto (aprovados por outra pessoa) | 48 | 51% |
+| Sem conclusão | 0 | 0% |
 
-A diferença de 47 pontos entre "está no `main`" e "cumpre a Definição de Pronto" vem de três integrações: o PR #94 (37 pontos, com pedido de mudança pendente), o PR #83 (EVT-01, 5 pontos, sem revisão) e o PR #104 (EVT-10, 5 pontos, sem revisão). O planejado por iteração não existe, porque só a Iteração 1 tem pontos planejados; a velocidade realizada por iteração está na tabela de evidências. Os outros 36 itens de trabalho **não têm pontos e ficam fora da velocidade**, então ela subestima o que a equipe fez.
+Em 01/12, estavam no `main` 71 pontos (75%), 24 cumpriam a Definição de Pronto, e 24 estavam sem conclusão (EVT-07, EVT-09 e as dívidas #89 e #90). Esses 24 pontos foram concluídos na Iteração 4, todos com aprovação. A diferença de 47 pontos entre "está no `main`" e "cumpre a Definição de Pronto" vem de três integrações: o PR #94 (37 pontos, com pedido de mudança pendente), o PR #83 (EVT-01, 5 pontos, sem revisão) e o PR #104 (EVT-10, 5 pontos, sem revisão). O planejado por iteração não existe, porque só a Iteração 1 tem pontos planejados; a velocidade realizada por iteração está na tabela de evidências. Os outros 36 itens de trabalho **não têm pontos e ficam fora da velocidade**, então ela subestima o que a equipe fez.
 
-**Capacidade realizada.** Não há registro de horas. A capacidade de 5 pessoas não foi calculada em nenhuma iteração. O que há de medido é o fluxo: 22 PRs abertos hoje, com mediana de **3 d 18 h** de idade, e 8 deles sem nenhuma revisão.
+**Capacidade realizada.** Não há registro de horas. A capacidade de 5 pessoas não foi calculada em nenhuma iteração. O que há de medido é o fluxo: em 01/12, 22 PRs estavam abertos, com mediana de **3 d 18 h** de idade, e 8 deles sem nenhuma revisão. Em 03/12, às 9h UTC, depois de 51 integrações na Iteração 4, nenhum PR estava aberto.
 
 **Imprevistos e seus efeitos:**
 
@@ -318,17 +331,22 @@ A diferença de 47 pontos entre "está no `main`" e "cumpre a Definição de Pro
 | 30/11, 02:48 e 02:50 | Os PRs #100 e #101 foram integrados em ramos empilhados, o #101 depois do #100 | O histórico e o cancelamento pela API não chegaram ao `main`; a #27 foi fechada em 30/11 às 18:36 | PRs #100, #101 e #99 |
 | 30/11, 18:36 | Um cabeçalho de autorização mascarado em um teste | A integração contínua do `main` ficou vermelha por 1 d 1 h | PR #130 |
 | 01/12 | Três PRs com migração disputam os números (#112 e #127 em V6, #121 em V7) | O `db_setup.py` recusa versões duplicadas; falta definir a ordem | PRs #112, #121 e #127 |
+| 02/12 | O check `quality` do `main` falhou por formatação | Foi preciso um PR só de formatação para o check voltar a passar | PR #142 |
+| 02/12 | O PR #146 usou a migração V8, já ocupada pelo #127 | A migração foi renumerada para V9, e entrou um teste de numeração única | PR #146 |
+| 03/12, 08:32 | O PR #152 foi aprovado e integrado com base no ramo do #151, que já estava no `main` | O conteúdo não chegou ao `main` e foi levado pelo PR #154, integrado sem nova revisão | PRs #152 e #154 |
+| 03/12, 08:38 | O PR #125 (EVT-40) estava em conflito e carregava um commit da versão 1.0.0 | Foi substituído pelo PR #153, integrado sem revisão, e fechado | PRs #125 e #153 |
+| 03/12, 08:47 | A integração do PR #149 fechou a #64 antes da recriação da tag `v1.0.0` | A #64 aparece concluída sem os critérios da tag e da implantação | Issue #64 e PR #149 |
 
 ### 4. Decisões para a próxima etapa
 
-> **Propostas para discussão com a equipe.** Ninguém aceitou ainda. Os donos são sugestões e só passam a valer depois do aceite.
+> **Propostas para discussão com a equipe.** Não houve aceite registrado. A última coluna mostra a situação medida em 03/12, por volta de 9h UTC.
 
-| Mudança | Dono (proposta) | Como conferir | Quando conferir |
-|---|---|---|---|
-| Ativar a proteção do `main`: exigir uma aprovação de outra pessoa e o check `ci` verde, e descartar aprovações antigas | Eduarda (administradora do repositório) | `gh api repos/dudanegreiro/EventFy/branches/main/protection` devolve a regra, e um PR sem aprovação aparece bloqueado | Antes da demonstração de 03/12 |
-| Abrir cada PR a partir do `main` e esperar o anterior entrar, sem PRs empilhados; quem integra por último renumera a própria migração | Igor, com cada autor | `gh pr list --json baseRefName` mostra só `main` nos PRs novos, e o `db_setup.py` roda no CI sem versão duplicada | Em 03/12 |
-| Primeira revisão em até 24 h, com revezamento entre as 5 pessoas | Thalita acompanha; todos revisam | Mediana e parcela em até 24 h por iteração (tabela de evidências), e nenhuma pessoa com mais de 40% das revisões | Em 03/12 e a cada iteração |
-| Decidir a duração das iterações (manter 2 semanas ou registrar 3 a 4 dias) e dar pontos a todo item antes de entrar na iteração | Eduarda, com a Thalita | Nova entrada no histórico do `PROCESSO.md`, e 100% dos cartões da iteração com pontos no planejamento | Início da próxima iteração |
+| Mudança | Dono (proposta) | Como conferir | Quando conferir | Situação em 03/12 |
+|---|---|---|---|---|
+| Ativar a proteção do `main`: exigir uma aprovação de outra pessoa e o check `ci` verde, e descartar aprovações antigas | Eduarda (administradora do repositório) | `gh api repos/dudanegreiro/EventFy/branches/main/protection` devolve a regra, e um PR sem aprovação aparece bloqueado | Antes da demonstração de 03/12 | Não feita: a consulta devolve 404 |
+| Abrir cada PR a partir do `main` e esperar o anterior entrar, sem PRs empilhados; quem integra por último renumera a própria migração | Igor, com cada autor | `gh pr list --json baseRefName` mostra só `main` nos PRs novos, e o `db_setup.py` roda no CI sem versão duplicada | Em 03/12 | Parcial: dos 28 PRs abertos na Iteração 4, só o #152 teve outra base; a colisão do #146 foi resolvida com a V9 e um teste de numeração única |
+| Primeira revisão em até 24 h, com revezamento entre as 5 pessoas | Thalita acompanha; todos revisam | Mediana e parcela em até 24 h por iteração (tabela de evidências), e nenhuma pessoa com mais de 40% das revisões | Em 03/12 e a cada iteração | Parcial: mediana de 3 h 14 min e 24 de 26 em até 24 h, mas 48% das revisões são da Thalita e nenhuma é da Eduarda |
+| Decidir a duração das iterações (manter 2 semanas ou registrar 3 a 4 dias) e dar pontos a todo item antes de entrar na iteração | Eduarda, com a Thalita | Nova entrada no histórico do `PROCESSO.md`, e 100% dos cartões da iteração com pontos no planejamento | Início da próxima iteração | Não feita: o `PROCESSO.md` não muda desde 13/11 |
 
 **Observação do usuário na demonstração:** [A PREENCHER] (a demonstração é em 03/12).
 
@@ -341,3 +359,4 @@ A diferença de 47 pontos entre "está no `main`" e "cumpre a Definição de Pro
 - **2026-12-01:** registro das Iterações 2, 3 e 4 (parcial), tabela de evidências por iteração e retrospectiva do processo (#67): comparação com o `PROCESSO.md`, aderência e eficácia, velocidade e imprevistos, e decisões propostas. Autora: Thalita Menezes (@thalist).
 - **2026-12-01:** medição do pagamento das dívidas técnicas (#63), com a linha do tempo da #91 e a situação de #89 a #93. Autora: Thalita Menezes (@thalist).
 - **2026-12-02:** medição de #89 e #90, integradas pelos PRs #121 e #122. Autora: Thalita Menezes (@thalist).
+- **2026-12-03:** fechamento da Iteração 4 e atualização da retrospectiva do processo (#67) com os dados do fechamento: evidências, velocidade, imprevistos e situação das decisões. Autora: Thalita Menezes (@thalist).
