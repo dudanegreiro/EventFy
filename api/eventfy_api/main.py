@@ -83,7 +83,7 @@ USER_EMAIL_UNIQUE_CONSTRAINT = "usuario_email_lower_uk"
 
 app = FastAPI(
     title="EventFy API",
-    version=os.getenv("VERSAO_APP", "0.2.0"),
+    version=os.getenv("VERSAO_APP", "1.0.0"),
     description="API REST para catalogo, eventos e fluxo principal de reservas.",
 )
 app.add_middleware(

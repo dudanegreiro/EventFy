@@ -58,10 +58,10 @@ As variáveis ficam no arquivo `.env`, na raiz. O arquivo **nunca** vai para o G
 | `DURACAO_TOKEN_MINUTOS` | Não | `30` | Validade de cada sessão, em minutos |
 | `LOCAL_DOS_ARQUIVOS` | Não | `./uploads` | Pasta dos anexos |
 | `AMBIENTE` | Não | `desenvolvimento` | Nome do ambiente mostrado pelo health check (`desenvolvimento`, `homologacao` ou `producao`, conforme [`AMBIENTES.md`](./AMBIENTES.md)) |
-| `VERSAO_APP` | Não | `0.2.0` | Versão mostrada pelo health check e pela documentação interativa (`/docs`) |
+| `VERSAO_APP` | Não | `1.0.0` | Versão mostrada pelo health check e pela documentação interativa (`/docs`) |
 | `NIVEL_LOG` | Não | `INFO` | Nível mínimo dos logs: `DEBUG`, `INFO`, `WARNING`, `ERROR` ou `CRITICAL` |
 
-`VERSAO_APP` e `NIVEL_LOG` só valem quando a API é iniciada com `--env-file .env`, como na seção 6.1, ou quando estão definidas no ambiente do sistema. Sem isso, o log fica em `INFO` e o `/docs` mostra `0.2.0`, mesmo que o `.env` diga outra coisa.
+`VERSAO_APP` e `NIVEL_LOG` só valem quando a API é iniciada com `--env-file .env`, como na seção 6.1, ou quando estão definidas no ambiente do sistema. Sem isso, o log fica em `INFO` e o `/docs` mostra `1.0.0`, mesmo que o `.env` diga outra coisa.
 
 **Gerar a chave:**
 

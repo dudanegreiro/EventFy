@@ -1,6 +1,6 @@
 [project]
 name = "eventfy"
-version = "0.2.0"
+version = "1.0.0"
 description = "Plataforma web para centralizacao de servicos e estruturas para gestao de eventos."
 requires-python = ">=3.12"
 

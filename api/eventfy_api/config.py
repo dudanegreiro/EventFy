@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     chave_secreta_jwt: SecretStr
     duracao_token_minutos: int = 30
     local_dos_arquivos: Path = Path("./uploads")
-    versao_app: str = "0.2.0"
+    versao_app: str = "1.0.0"
     ambiente: str = "desenvolvimento"
     nivel_log: str = "INFO"
     cors_origins: str = DEFAULT_CORS_ORIGINS

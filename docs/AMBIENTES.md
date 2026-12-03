@@ -52,7 +52,7 @@ Todas as configurações sensíveis ou específicas de ambiente são lidas de va
 | Variável | Obrigatória | Desenvolvimento | Homologação | Produção |
 |---|:---:|---|---|---|
 | `AMBIENTE` | Não (padrão `desenvolvimento`) | `desenvolvimento` | `homologacao` | `producao` |
-| `VERSAO_APP` | Não (padrão `0.2.0`) | `0.2.0-dev` | SHA/tag candidata | Tag exata da release (ex.: `1.0.0`) |
+| `VERSAO_APP` | Não (padrão `1.0.0`) | `0.2.0-dev` | SHA/tag candidata | Tag exata da release (ex.: `1.0.0`) |
 | `URL_DO_BANCO` | Sim | `postgresql://eventfy_dev:...@127.0.0.1:5432/eventfy` | URL privada do Postgres 17 de homologação (TLS) | URL privada do Postgres 17 de produção (TLS) |
 | `CHAVE_SECRETA_JWT` | Sim (>= 32 chars) | Segredo aleatório local no `.env` | Secret exclusivo de homologação | Secret exclusivo de produção |
 | `DURACAO_TOKEN_MINUTOS` | Não (padrão `30`) | `30` | `30` | `30` |

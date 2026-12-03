@@ -8,9 +8,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ## [Unreleased]
 
-Baseline desta atualização: `66cc586`, merge da PR #148, com API FastAPI, autenticação, migrações V1 a V8, contrato em `docs/API.md` e testes PostgreSQL.
+---
 
-> Rascunho de release; nenhuma tag é criada por esta alteração.
+## [1.0.0] - 2026-12-03
+
+Versão da entrega final da disciplina. Tag anotada `v1.0.0` no `main`; o procedimento está em `docs/RELEASE.md`.
 
 ### Adicionado
 - EVT-35 (#55) — Procedimento repetível de implantação consolidado em `docs/OPERACAO.md` (com entrada `OPERACAO.md`), blueprint `render.yaml`, workflow `.github/workflows/deploy.yml` com deploy por commit e verificação de versão no `/api/health`, `scripts/deploy_preflight.py` e suporte a `CORS_ORIGINS`.
@@ -25,9 +27,7 @@ Baseline desta atualização: `66cc586`, merge da PR #148, com API FastAPI, aute
 - EVT-07 (#27) — Login, catálogo paginado, criação de eventos, solicitação, lista e análise de reservas pela interface integrada à API.
 - EVT-07 (#27) — Página inicial e catálogo com barra de busca grande (serviço e período) e cartões com o preço em destaque; a busca da página inicial abre o catálogo já filtrado.
 - EVT-10 (#30) — Pipeline de integração contínua (`.github/workflows/ci.yml`) com PostgreSQL 17, runner multiplataforma de migrações (`scripts/db_setup.py`) e especificação do check obrigatório `ci` para proteção da branch `main` em `CONTRIBUTING.md`.
-- EVT-90 (#90) — Cadastro duplicado retorna `409 EMAIL_ALREADY_REGISTERED` com mensagem clara para e-mails iguais após normalização de caixa e espaços, coberto por teste de integração.
 - EVT-25 (#45) — Testes unitários sem banco para disponibilidade, transições, cancelamento, limites do SLA de 48 horas e política de avaliação; regras puras compartilhadas pela API.
-- EVT-89 (#89) — Bloqueio temporário persistente após cinco falhas consecutivas de login por e-mail, com resposta `429`, `Retry-After` e limpeza do contador após autenticação bem-sucedida.
 - EVT-20 (#40) — Moderação administrativa de contas e publicações, com visibilidade independente, revogação de sessões, proteção das reservas existentes e trilha de auditoria imutável (migração V6).
 - EVT-23 (#43) — `TESTES.md` com a estratégia de testes em quatro níveis, 31 casos nas seis áreas críticas (agenda, autenticação, autorização, estados, anexos e auditoria), omissões deliberadas e dúvidas em aberto.
 - #91 — Testes de valor limite da senha no cadastro (12 caracteres, 72 bytes, senhas com acento e último byte considerado no login), em `tests/test_password_limits.py`, com os casos TC-AUT-06 a TC-AUT-10 em `TESTES.md`; `docs/API.md` passa a informar que o mínimo conta caracteres e o máximo conta bytes.
@@ -57,11 +57,6 @@ Baseline desta atualização: `66cc586`, merge da PR #148, com API FastAPI, aute
 - Fluxo navegável do protótipo para solicitação, análise, aprovação, recusa, confirmação, histórico e cancelamento justificado.
 - `ITERACOES.md` com o replanejamento até 03/12, o plano da Iteração 2 e a retrospectiva da Iteração 1, com a fonte de cada dado (EVT-11, #31, parcial).
 
-### Review parcial e operação da baseline
-- `review-parcial-evt08` permanece identificada como a baseline anterior à PR [#94](https://github.com/dudanegreiro/EventFy/pull/94), baseada em `dev/ambiente.py`, no protótipo e nas migrações V1/V2.
-- A baseline pós-PR #94 deverá ser identificada por uma nova tag, como `review-parcial-evt08-v2`, somente depois do merge e da demonstração do commit correspondente.
-- Após a integração das migrações V3–V5, a restauração de dados demo deverá usar `scripts/restore-demo-data.ps1`, incluindo `public.sessao_autenticacao` no conjunto de tabelas dependentes e recompondo o vínculo `id_reserva` exigido pela V5. A execução isolada da V2 não é um procedimento válido para essa baseline.
-
 ### Alterado
 - EVT-12 (#32) - README, guia de entrega, changelog e conferencia cruzada atualizados com pre-requisitos, instalacao, migracao, testes, execucao, operacao, variaveis sem segredos e limites da baseline pos-PR94.
 - README e documentação do projeto para registrar a escolha do PostgreSQL no escopo da issue #22.
@@ -69,11 +64,20 @@ Baseline desta atualização: `66cc586`, merge da PR #148, com API FastAPI, aute
 - Documentação institucional, tema e papéis da equipe; arquivos de ambiente e instruções de Git.
 - Guia de navegação do protótipo e documentação das limitações da demonstração estática.
 - EVT-39 (#59) — Manual de operação (`docs/OPERACAO.md`) atualizado com o health check que consulta o banco (`200`/`503`), as variáveis `AMBIENTE`, `VERSAO_APP` e `NIVEL_LOG`, os logs JSON com `X-Request-ID` e alertas, o bloqueio de login e como liberar uma conta, a migração V7 e os ambientes e a plataforma já definidos.
+- EVT-08 (#28) — Baselines da review parcial identificadas pelas tags anotadas `review-parcial-evt08` (`a6b9a21`, anterior à PR #94) e `review-parcial-evt08-v2` (`189f973`), com restauração dos dados de demonstração por `scripts/restore-demo-data.ps1`.
 - EVT-48 (#68) — Pacote de entrega e conferência cruzada atualizados contra a baseline `66cc586`; passos de instalação, operação, evolução e encerramento alinhados ao código e às migrações V1–V8.
+
+### Corrigido
+- EVT-90 (#90) — Cadastro duplicado retorna `409 EMAIL_ALREADY_REGISTERED` com mensagem clara para e-mails iguais após normalização de caixa e espaços, coberto por teste de integração.
+- EVT-89 (#89) — Bloqueio temporário persistente após cinco falhas consecutivas de login por e-mail, com resposta `429`, `Retry-After` e limpeza do contador após autenticação bem-sucedida.
 - Cabeçalho do protótipo organizado em duas linhas em telas de até 520 px: marca e sessão na primeira, links de navegação na segunda (RNF-04).
 
-### Preparação da versão
-- A próxima versão e a tag pós-PR #94 devem ser confirmadas pela equipe antes da publicação. A seção permanece `Unreleased` até essa decisão.
+### Removido
+- Telas simuladas de histórico e cancelamento (`prototipo/js/script.js`), substituídas pelas telas ligadas à API (EVT-07, #27, PR #136).
+- Gerenciamento de perfil (RF03), entregue no PR #87 e revertido no PR #111. A justificativa está em `docs/MATRIZ-ESCOPO.md`.
+
+### Depreciado
+- Nenhum recurso foi marcado como depreciado nesta versão.
 
 ---
 
