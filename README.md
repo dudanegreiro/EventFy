@@ -272,6 +272,8 @@ A política de uso da cobertura e as áreas justificadamente sem cobertura const
 | [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md) | Conferência cruzada formal entre artefatos |
 | [`docs/README_ENTREGA.md`](./docs/README_ENTREGA.md) | Baseline operacional, reprodução local e limites da entrega |
 | [`DADOS-PESSOAIS.md`](./DADOS-PESSOAIS.md) | Inventário LGPD, política de tratamento e regras para homologação |
+| [`docs/OPERACAO.md`](./docs/OPERACAO.md) | Manual único de operação, backup/restauração, incidentes e implantação repetível (`EVT-35` / `EVT-39`) |
+| [`OPERACAO.md`](./OPERACAO.md) | Índice direto para a seção de implantação repetível no manual único (`EVT-35`) |
 | [`INSPECOES.md`](./INSPECOES.md) | Inspeção formal de requisitos da EVT-22 |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Processo de contribuição e diretrizes de revisão |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Registro de mudanças e versionamento semântico |
