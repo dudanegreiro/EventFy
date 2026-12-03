@@ -20,7 +20,7 @@
 
 | Cenário | Quando usar | Primeiro passo |
 |---|---|---|
-| **A. Produção** | Se a implantação (#55, PR #126, `docs/OPERACAO.md` seção 8.3) tiver sido feita com o SHA fixado e a URL pública responder | `GET <URL pública>/api/health` |
+| **A. Produção** | Cenário padrão: a aplicação foi publicada em 03/12 no plano gratuito do Render, na tag `v1.0.0` (`f025d20`), conforme `docs/OPERACAO.md`, seção 8.4 | `GET <URL pública>/api/health` |
 | **B. Máquina principal** | Se não houver produção no dia, ou como plano de falha de A (seção 6) | `GET http://127.0.0.1:8000/api/health` |
 | **C. Segunda máquina** | Plano de falha de B (seção 6), preparada com o mesmo SHA e seed | O mesmo passo 0, na segunda máquina |
 
@@ -89,7 +89,7 @@ Os passos abaixo correspondem ao SHA de `origin/main` fixado na seção 3.1. A d
 | Passo | Ação | Requisito | Evidência mostrada | Critério de sucesso | Disponível | Tempo |
 |---|---|---|---|---|---|---|
 | **0** | Abrir `/api/health` | Implantação (EVT-37) | Resposta da API | `200`, `"status": "ok"`, `"database": "ok"` e a versão configurada para o SHA escolhido | Sim | 0:30 |
-| **1** | Abrir o catálogo e filtrar a categoria **Alimentacao**. Abrir o buffet. No `/docs`, chamar `GET /api/servicos/1001` | HU-05, RF05, RF06, RF07 | Lista filtrada, tela do serviço e resposta da API | O buffet aparece no filtro, e a tela mostra descrição e preço. A API lista o anexo `buffet-demonstracao.jpg`, que a tela ainda não exibe | Sim | 1:30 |
+| **1** | Abrir o catálogo e filtrar a categoria **Alimentação**. Abrir o buffet. No `/docs`, chamar `GET /api/servicos/1001` | HU-05, RF05, RF06, RF07 | Lista filtrada, tela do serviço e resposta da API | O buffet aparece no filtro, e a tela mostra descrição e preço. A API lista o anexo `buffet-demonstracao.jpg`, que a tela ainda não exibe | Sim | 1:30 |
 | **2** | Entrar como **organizador**, clicar em **Solicitar reserva**, escolher a opção de **novo evento**, preencher "Formatura Turma 2027" e pedir 20:00–23:00. Clicar em **Enviar solicitação** | HU-01, RF09, RF10 | Tela da solicitação | Evento e reserva criados, com a reserva em `SOLICITADA` | Sim | 2:00 |
 | **3** | Pedir o mesmo período de novo, para outro evento. Depois, pedir um horário fora do evento | RNF-02, RN08, CA-01.2, CA-01.3 | Mensagens de erro da API | Conflito recusado (`409 SCHEDULE_CONFLICT`). Fora do evento recusado (`422 RESERVATION_OUTSIDE_EVENT`) | Sim | 1:30 |
 | **4** | Sair e entrar como **prestador**. Abrir **Solicitações**, iniciar a análise, tentar recusar com motivo curto e, por fim, aprovar | HU-02, RF11, RF12, RN04 | Fila e tela de análise | O motivo curto é recusado. A aprovação leva a `APROVADA`; a fila mostra filtro por estado e nome do solicitante | Sim | 2:00 |
@@ -132,7 +132,7 @@ A segunda máquina é preparada na véspera com o **mesmo SHA**, as mesmas vers�
 | URL pública fora do ar ou lenta (cenário A) | Trocar para a máquina principal local (cenário B) e dizer isso em voz alta | 1 minuto |
 | API da máquina principal não responde | Reiniciar o Uvicorn. Se não voltar, trocar para a segunda máquina | 1 minuto |
 | Banco indisponível ou dados alterados | Rodar `restore-demo-data.ps1`. Se falhar, trocar para a segunda máquina | 2 minutos |
-| Conta bloqueada por tentativas de login (`429`) | Rodar `DELETE FROM public.tentativa_login;` (seção 3.2, passo 6). Restaurar o banco não resolve. Se não der, usar a segunda máquina | 30 segundos |
+| Conta bloqueada por tentativas de login (`429`) | Nos cenários B e C, rodar `DELETE FROM public.tentativa_login;` (seção 3.2, passo 6); restaurar o banco não resolve. No cenário A não há acesso ao banco pelo terminal: entrar com outra conta do mesmo papel (há organizadores e prestadores extras no banco publicado) ou esperar os 15 minutos do bloqueio | 30 segundos |
 | Tela com comportamento antigo | `Ctrl+F5`. Se continuar, abrir em janela anônima | 30 segundos |
 | Erro de CORS no navegador | Nos cenários B e C, conferir se as telas estão na porta 5500 e a API na 8000. No cenário A, conferir se a origem das telas está em `CORS_ORIGINS`; se não estiver, trocar para o cenário B | 30 segundos |
 | As duas máquinas falham | Mostrar o resultado dos testes automatizados e o ensaio registrado, **dizendo que é registro e não execução ao vivo** | — |

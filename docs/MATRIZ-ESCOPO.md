@@ -2,7 +2,7 @@
 
 > **Issue:** [#66 — EVT-46: Avaliar escopo entregue contra requisitos](https://github.com/dudanegreiro/EventFy/issues/66)
 >
-> **Posição avaliada:** `main` no commit `66cc586` (03/12/2026). Pull requests abertos aparecem como evidência pendente e **não** contam como entrega.
+> **Posição avaliada:** `main` no commit `f025d20` (03/12/2026), o mesmo da tag `v1.0.0` e da publicação de demonstração (`docs/OPERACAO.md`, seção 8.4). Pull requests abertos aparecem como evidência pendente e **não** contam como entrega.
 >
 > **Fonte dos requisitos:** [`docs/REQUISITOS.md`](./REQUISITOS.md) (HU, RF, RNF, RE e RN).
 
@@ -34,7 +34,7 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 | HU-06 | Cadastro e gerenciamento de serviços | Verificado | Rotas `/api/servicos` e `/api/prestador/servicos`; testes `test_service_management_catalog_filters_and_file_lifecycle` e `test_service_edits_respect_ownership_and_active_reservations` | Sem tela de gerenciamento para o prestador. |
 | HU-07 | Cadastro e gerenciamento de eventos | Verificado | `POST`, `GET`, `PATCH` e `DELETE /api/eventos`; testes `test_event_management_enforces_active_reservation_rules`, `test_event_cannot_end_before_it_starts`, `test_only_the_owner_can_edit_or_deactivate_an_event` e `test_deactivated_event_cannot_be_edited_or_receive_reservations`; tela `eventos.html` | A tela não tem teste automatizado próprio; a regra é verificada na API. |
 | HU-08 | Cancelamento justificado | Verificado | `POST /api/reservas/{id}/cancelamento`; testes `test_organizer_cancels_approved_reservation_and_releases_schedule`, `test_confirmed_reservation_can_be_cancelled_by_provider` e `test_cancellation_after_event_start_is_rejected` | As telas `cancelar.html` e `cancelada.html` usam a API. Elas não têm teste automatizado próprio; a regra é verificada na API. |
-| HU-09 | Expiração automática por SLA de 48 horas | Parcial | Expiração na consulta (`_expire_if_overdue`); rota `POST /api/jobs/reservas/expiracoes`; testes `test_expiration_job_expires_each_unanswered_stage` e `test_reservation_queue_and_detail_align_expiration_before_job` | A rotina agendada (`python -m eventfy_api.scheduled_jobs`, PR #117) está no `main` e tem testes. O PR #113, que propunha um segundo executor, foi fechado como duplicata. O agendamento no ambiente implantado depende do PR #126 (#58, reaberta). |
+| HU-09 | Expiração automática por SLA de 48 horas | Parcial | Expiração na consulta (`_expire_if_overdue`); rota `POST /api/jobs/reservas/expiracoes`; testes `test_expiration_job_expires_each_unanswered_stage` e `test_reservation_queue_and_detail_align_expiration_before_job` | A rotina agendada (`python -m eventfy_api.scheduled_jobs`, PR #117) está no `main` e tem testes. O PR #113, que propunha um segundo executor, foi fechado como duplicata. O procedimento de implantação entrou pelo PR #126, mas o agendamento da rotina no provedor não foi feito: o plano gratuito do Render, usado na publicação de demonstração, não oferece Cron Job (#58, aberta). |
 | HU-10 | Avaliação após finalização | Verificado | `POST` e `GET /api/reservas/{id}/avaliacao`; testes de `tests/test_avaliacao.py` (nota de 1 a 5, uma só avaliação, só o organizador titular, só reserva `FINALIZADA`, entrada inválida sem gravar nada); tela `avaliar.html` | A tela não tem teste automatizado próprio; a regra é verificada na API. |
 | HU-11 | Pagamento online | Fora de escopo | Backlog, item 11 | — |
 | HU-12 | Anexos de serviço | Verificado | `POST /api/servicos/{id}/arquivos`; testes `test_service_management_catalog_filters_and_file_lifecycle` e `test_file_upload_rejects_mime_mismatch_and_oversized_content` | Os arquivos ficam no diretório `LOCAL_DOS_ARQUIVOS`, fora do banco (RE-04). |
@@ -75,7 +75,7 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 | RNF-03 | Desempenho do catálogo | Parcial | Teste `test_catalog_returns_200_services_within_rnf03` | O teste mede a API. A medição no navegador (três execuções no DevTools) prevista no requisito não foi registrada. |
 | RNF-04 | Responsividade em 360 px | Não verificado | Roteiro em [`VALIDACAO-USUARIO-EVT-24.md`](./VALIDACAO-USUARIO-EVT-24.md) | O próprio documento registra que a sessão e os resultados estão pendentes. O cabeçalho foi ajustado para telas de até 520 px (#139). |
 | RNF-05 | Auditoria imutável | Verificado | Gatilho `historico_reserva_imutavel_trg`; testes do fluxo principal, de cancelamento e de expiração | Cobre as transições existentes, inclusive a finalização automática, que registra o histórico com executor nulo (`test_scheduled_job_finalizes_confirmed_reservation_once`). |
-| RNF-06 | Isolamento da política de prazo | Parcial | Constante `RESERVATION_RESPONSE_SLA` em `api/eventfy_api/domain.py`; testes `test_expiration_uses_an_explicit_clock_and_the_48_hour_boundary` e demais de `tests/test_domain_rules.py` | A regra das 48 horas está num único ponto, mas duas mensagens em `api/eventfy_api/main.py` escrevem "48 horas" no texto. Mudar o prazo exige alterar os dois arquivos para as mensagens continuarem certas. O teste de Parnas não foi executado. O PR #115 foi fechado em 02/12 porque tornava configurável o SLA de 48 horas, e a EVT-40 manda mantê-lo. A evolução do prazo contratual está em revisão no PR #146 (#61). |
+| RNF-06 | Isolamento da política de prazo | Parcial | Constante `RESERVATION_RESPONSE_SLA` em `api/eventfy_api/domain.py`; testes `test_expiration_uses_an_explicit_clock_and_the_48_hour_boundary` e demais de `tests/test_domain_rules.py` | A regra das 48 horas está num único ponto, mas duas mensagens em `api/eventfy_api/main.py` escrevem "48 horas" no texto. Mudar o prazo exige alterar os dois arquivos para as mensagens continuarem certas. O teste de Parnas não foi executado. O PR #115 foi fechado em 02/12 porque tornava configurável o SLA de 48 horas, e a EVT-40 manda mantê-lo. A evolução do prazo contratual (45 para 60 dias) foi integrada pelo PR #146 (#61), com a política versionada no domínio (`CONTRACT_POLICY_CUTOVER`) e o SLA de 48 horas mantido. |
 | RNF-07 | Autorização por papel e propriedade | Parcial | Testes `test_authorization_enforces_roles_and_ignores_role_claim`, `test_admin_cannot_read_other_users_reservation` e `test_service_edits_respect_ownership_and_active_reservations` | O acesso ao histórico de reserva alheia tem teste (`tests/test_historico_acesso.py`). A matriz completa de operação por papel, incluindo um não administrador nas rotas administrativas, continua pendente na #29. |
 
 ## 5. Restrições
@@ -83,7 +83,7 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 | ID | Restrição | Status | Evidência | Observação |
 |---|---|---|---|---|
 | RE-01 | Cliente e servidor web com API REST JSON | Implementado | `api/eventfy_api/main.py`; telas em `prototipo/` consumindo `js/api.js` | — |
-| RE-02 | Banco relacional com transações | Verificado | PostgreSQL 17, migrações V1 a V8; toda a suíte roda contra o banco | — |
+| RE-02 | Banco relacional com transações | Verificado | PostgreSQL 17, migrações versionadas de `db/migrations/` (V1 a V9 em `f025d20`); toda a suíte roda contra o banco | — |
 | RE-03 | Privacidade e LGPD | Implementado | [`DADOS-PESSOAIS.md`](../DADOS-PESSOAIS.md) (EVT-32) | Inventário documental. Não há teste automatizado de minimização. |
 | RE-04 | Anexos com tipo e tamanho limitados | Verificado | Teste `test_file_upload_rejects_mime_mismatch_and_oversized_content` | — |
 
@@ -118,7 +118,7 @@ Um teste que não pôde ser executado é classificado como **Não verificado**, 
 |---|---|---|---|
 | 03/09/2026 a 28/10/2026 | Linhas de base dos requisitos | Seção 12 de `REQUISITOS.md` | Registradas |
 | 27/11/2026 | Perfil (RF03) entregue e depois revertido | PRs #87 e #111 | RF03 volta a pendente |
-| 30/11/2026 | Pedido de mudança adaptativa: prazo de 45 para 60 dias | #60, PR #125 | Em revisão (PR #125). O PR #115, que divergia, foi fechado em 02/12. A implementação do prazo contratual está em revisão no PR #146 (#61), e a data efetiva do corte depende da confirmação da Eduarda. |
+| 30/11/2026 | Pedido de mudança adaptativa: prazo de 45 para 60 dias | #60, PR #125 | Implementada. O pedido de mudança entrou pelo PR #153, que substituiu o #125, e o prazo contratual pelo PR #146 (#61), com a migração V9 e o corte em 02/12/2026 (`docs/PEDIDO-MUDANCA-ADAPTATIVA-EVT-40.md`, seção 10). O PR #115, que divergia, foi fechado em 02/12. |
 | Aberta | DA-01: a RN06 limita o conflito a `CONFIRMADA`, mas o banco considera todas as reservas ativas | `TESTES.md` | Aguarda decisão do backend e da arquitetura |
 | Aberta | DA-02: o banco usa intervalo semiaberto, e o diagrama descreve intervalo fechado | `TESTES.md` | Aguarda decisão do backend e da arquitetura |
 
