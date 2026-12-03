@@ -1,9 +1,15 @@
 """Pure policy rules for EventFy reservation and service domain behavior."""
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 RESERVATION_RESPONSE_SLA = timedelta(hours=48)
+
+CONTRACT_POLICY_CUTOVER = datetime(2026, 12, 2, tzinfo=UTC)
+CONTRACT_POLICY_LEGACY = "pma-45d-v1"
+CONTRACT_POLICY_CURRENT = "pma-60d-v2"
+CONTRACT_DAYS_LEGACY = 45
+CONTRACT_DAYS_CURRENT = 60
 
 RESERVATION_TRANSITIONS = {
     "SOLICITADA": frozenset({"EM_ANALISE", "CANCELADA", "EXPIRADA"}),
@@ -29,6 +35,27 @@ def can_cancel_reservation(user_role: str, status: str) -> bool:
 
 def cancellation_window_is_open(event_start: datetime, now: datetime) -> bool:
     return now < event_start
+
+
+def contract_term_policy(
+    contract_created_at: datetime,
+    effective_at: datetime = CONTRACT_POLICY_CUTOVER,
+) -> tuple[str, int]:
+    if contract_created_at.tzinfo is None or contract_created_at.utcoffset() is None:
+        raise ValueError("contract_created_at must include timezone")
+    if effective_at.tzinfo is None or effective_at.utcoffset() is None:
+        raise ValueError("effective_at must include timezone")
+    if contract_created_at < effective_at:
+        return CONTRACT_POLICY_LEGACY, CONTRACT_DAYS_LEGACY
+    return CONTRACT_POLICY_CURRENT, CONTRACT_DAYS_CURRENT
+
+
+def contract_term_deadline(
+    contract_created_at: datetime,
+    effective_at: datetime = CONTRACT_POLICY_CUTOVER,
+) -> datetime:
+    _, days = contract_term_policy(contract_created_at, effective_at)
+    return contract_created_at + timedelta(days=days)
 
 
 def reservation_expiration_due(
