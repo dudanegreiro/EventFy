@@ -41,8 +41,14 @@ DEPRECIADO = [
 ]
 
 TROCAS_DE_VERSAO = {
-    "api/eventfy_api/config.py": ('versao_app: str = "0.2.0"', f'versao_app: str = "{VERSAO}"'),
-    "api/eventfy_api/main.py": ('os.getenv("VERSAO_APP", "0.2.0")', f'os.getenv("VERSAO_APP", "{VERSAO}")'),
+    "api/eventfy_api/config.py": (
+        'versao_app: str = "0.2.0"',
+        f'versao_app: str = "{VERSAO}"',
+    ),
+    "api/eventfy_api/main.py": (
+        'os.getenv("VERSAO_APP", "0.2.0")',
+        f'os.getenv("VERSAO_APP", "{VERSAO}")',
+    ),
     "pyproject.toml": ('version = "0.2.0"', f'version = "{VERSAO}"'),
     ".env.example": ("VERSAO_APP=0.2.0", f"VERSAO_APP={VERSAO}"),
 }
@@ -138,7 +144,7 @@ def fechar_changelog() -> None:
             *secoes["Review parcial e operação da baseline"],
         ]
     novo = "\n".join(partes) + "\n"
-    texto = texto[: m.start()] + novo + "\n---\n" + texto[m.end():]
+    texto = texto[: m.start()] + novo + "\n---\n" + texto[m.end() :]
     gravar("CHANGELOG.md", texto, nl)
     print(
         f"CHANGELOG: [{VERSAO}] com {len(secoes['Adicionado'])} adicionados, "
