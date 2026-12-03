@@ -1,14 +1,20 @@
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import re
 
 import pytest
 from pydantic import ValidationError
 
 from eventfy_api.domain import (
+    CONTRACT_POLICY_CURRENT,
+    CONTRACT_POLICY_LEGACY,
     RESERVATION_RESPONSE_SLA,
     can_cancel_reservation,
     can_evaluate_reservation,
     can_transition,
     cancellation_window_is_open,
+    contract_term_deadline,
+    contract_term_policy,
     reservation_expiration_due,
     service_period_is_available,
 )
@@ -18,6 +24,18 @@ from eventfy_api.schemas import (
     ReservationDecision,
     ServiceEvaluationCreate,
 )
+
+
+def test_contractual_term_migration_has_unique_version() -> None:
+    migrations_dir = Path(__file__).resolve().parents[1] / "db" / "migrations"
+    versions = []
+    for migration in migrations_dir.glob("V*__*.sql"):
+        match = re.match(r"^V([0-9]+)__", migration.name)
+        assert match is not None
+        versions.append(int(match.group(1)))
+
+    assert len(versions) == len(set(versions))
+    assert 9 in versions
 
 
 @pytest.mark.parametrize(
@@ -115,6 +133,20 @@ def test_expiration_uses_an_explicit_clock_and_the_48_hour_boundary() -> None:
     # Assert
     assert due_at_boundary is True
     assert due_one_second_early is False
+
+
+def test_contract_term_uses_legacy_policy_before_cutover() -> None:
+    created_at = datetime(2026, 12, 1, 23, 59, 59, tzinfo=timezone.utc)
+
+    assert contract_term_policy(created_at) == (CONTRACT_POLICY_LEGACY, 45)
+    assert contract_term_deadline(created_at) == created_at + timedelta(days=45)
+
+
+def test_contract_term_uses_current_policy_at_cutover() -> None:
+    created_at = datetime(2026, 12, 2, 0, 0, 0, tzinfo=timezone.utc)
+
+    assert contract_term_policy(created_at) == (CONTRACT_POLICY_CURRENT, 60)
+    assert contract_term_deadline(created_at) == created_at + timedelta(days=60)
 
 
 @pytest.mark.parametrize(

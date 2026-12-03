@@ -11,15 +11,15 @@
 
 </div>
 
-## Baseline e operacao pos-PR94
+## Baseline e operação
 
-A baseline de partida desta entrega e o commit `5e15fa1`, merge da PR #94. Ela inclui a API FastAPI, autenticacao, migracoes V1 a V5, contrato em [`docs/API.md`](./docs/API.md), testes PostgreSQL e o prototipo estatico. A EVT-20 acrescenta a migracao V6 e as rotas administrativas descritas no contrato.
+A documentação de entrega foi conferida contra o `main` no commit `66cc586` (03/12/2026). Essa baseline inclui a API FastAPI, autenticação, moderação administrativa, migrações V1 a V8, o contrato em [`docs/API.md`](./docs/API.md), testes PostgreSQL e o protótipo estático. Ela não representa uma release publicada: a tag `v1.0.0` ainda aponta para o commit antigo `9ce40a8`; a substituição está pendente no PR [#149](https://github.com/dudanegreiro/EventFy/pull/149).
 
-Pre-requisitos: Git 2.x, Python 3.14, PostgreSQL 17.x, `psql` e `createdb` no `PATH`. Instale as dependencias com `python -m pip install -r requirements-dev.txt`, copie `.env.example` para `.env` e configure somente valores locais para `URL_DO_BANCO`, `CHAVE_SECRETA_JWT` e `LOCAL_DOS_ARQUIVOS`. O repositorio nao deve conter segredos ou dados pessoais reais.
+Pré-requisitos: Git 2.x, Python 3.14, PostgreSQL 17.x, `psql` e `createdb` no `PATH`. Instale as dependências com `python -m pip install -r requirements-dev.txt`, copie `.env.example` para `.env` e configure somente valores locais para `URL_DO_BANCO`, `CHAVE_SECRETA_JWT` e `LOCAL_DOS_ARQUIVOS`. O repositório não deve conter segredos ou dados pessoais reais.
 
-Aplique as migracoes com `scripts/db-setup.ps1 -Username eventfy_dev`; o script registra checksums e aplica V1 a V6 em ordem. Execute `pytest -q` duas vezes contra o banco de testes; a baseline original espera `18 passed` em cada rodada. Inicie a API com `uvicorn eventfy_api.main:app --app-dir api --env-file .env --reload` e confira `/api/health` e `/docs`.
+Aplique as migrações com `scripts/db-setup.ps1 -Username eventfy_dev`; o script registra checksums e aplica as versões pendentes em ordem. Execute `pytest -q` contra um banco de testes descartável. A contagem muda a cada PR; a da baseline avaliada está em [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md). Inicie a API com `uvicorn eventfy_api.main:app --app-dir api --env-file .env --reload` e confira `/api/health` e `/docs`.
 
-A operacao, os limites e a conferencia cruzada estao em [`docs/README_ENTREGA.md`](./docs/README_ENTREGA.md) e [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md).
+A operação, os limites e a conferência cruzada estão em [`docs/README_ENTREGA.md`](./docs/README_ENTREGA.md) e [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md).
 
 ---
 
@@ -272,6 +272,9 @@ A política de uso da cobertura e as áreas justificadamente sem cobertura const
 | [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md) | Conferência cruzada formal entre artefatos |
 | [`docs/README_ENTREGA.md`](./docs/README_ENTREGA.md) | Baseline operacional, reprodução local e limites da entrega |
 | [`DADOS-PESSOAIS.md`](./DADOS-PESSOAIS.md) | Inventário LGPD, política de tratamento e regras para homologação |
+| [`docs/OPERACAO.md`](./docs/OPERACAO.md) | Manual único de operação, backup/restauração, incidentes e implantação repetível (`EVT-35` / `EVT-39`) |
+| [`OPERACAO.md`](./OPERACAO.md) | Índice direto para a seção de implantação repetível no manual único (`EVT-35`) |
+| [`docs/PEDIDO-MUDANCA-ADAPTATIVA-EVT-40.md`](./docs/PEDIDO-MUDANCA-ADAPTATIVA-EVT-40.md) | Pedido de mudança adaptativa e análise de impacto da EVT-40 |
 | [`INSPECOES.md`](./INSPECOES.md) | Inspeção formal de requisitos da EVT-22 |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Processo de contribuição e diretrizes de revisão |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Registro de mudanças e versionamento semântico |

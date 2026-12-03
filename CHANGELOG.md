@@ -15,7 +15,9 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 Versão da entrega final da disciplina. Tag anotada `v1.0.0` no `main`; o procedimento está em `docs/RELEASE.md`.
 
 ### Adicionado
+- EVT-35 (#55) — Procedimento repetível de implantação consolidado em `docs/OPERACAO.md` (com entrada `OPERACAO.md`), blueprint `render.yaml`, workflow `.github/workflows/deploy.yml` com deploy por commit e verificação de versão no `/api/health`, `scripts/deploy_preflight.py` e suporte a `CORS_ORIGINS`.
 - EVT-14 (#34) — Cadastro, listagem, edição e desativação de eventos pelo organizador, com proteção de reservas ativas e migração V8 que permite evento com início igual ao fim.
+- EVT-41 (#61) — Política versionada do prazo contratual: contratos existentes permanecem em 45 dias (`pma-45d-v1`) e novos contratos usam 60 dias (`pma-60d-v2`) desde o corte de 02/12/2026, sem alterar o SLA operacional de 48 horas.
 - EVT-28 (#48) — Política de proteção de segredos, evidência de auditoria do histórico Git e plano de resposta a vazamento em `docs/SEGURANCA-SEGREDOS.md`, além da verificação automatizada `.github/workflows/secrets-check.yml`.
 - EVT-42 (#62) — Refatoração do módulo de anexos (`api/eventfy_api/attachments.py`) extraído de `api/eventfy_api/main.py` sem alteração de contrato externo, protegido pela suíte de testes e coberto em `tests/test_attachments.py`.
 - EVT-37 (#57) — Health check em `/api/health` retornando situação, versão (`VERSAO_APP`), ambiente e conectividade real com o PostgreSQL (`200`/`503`), cabeçalho `X-Request-ID` e logs JSON estruturados sem dados pessoais com alertas verificáveis para erros críticos (`api/eventfy_api/observability.py` e `tests/test_observability.py`).
@@ -32,6 +34,7 @@ Versão da entrega final da disciplina. Tag anotada `v1.0.0` no `main`; o proced
 - EVT-09 (#29) — Testes de acesso ao histórico da reserva (`tests/test_historico_acesso.py`, casos TC-AUZ-04 e TC-AUD-02): outro organizador, outro prestador e o administrador recebem 403; o titular e o prestador do serviço veem o histórico em ordem cronológica, com estado, data e responsável; o banco rejeita `UPDATE` e a API não tem rota para alterar ou apagar registros. Completa os critérios da EVT-17 (#37).
 - EVT-09 (#29) — Testes de acesso e escopo da moderação administrativa (`tests/test_moderacao_acesso.py`, caso TC-AUZ-05): organizador e prestador recebem 403 em todas as rotas administrativas e sem login recebem 401, sem gravar nada; o administrador lista contas, publicações e o histórico com paginação, oculta e restaura uma publicação sem alterar reservas existentes e não opera reservas das partes; pedidos inválidos são recusados sem registro. Completa as evidências da RN13 e do RF20.
 - EVT-24 (#44) — Roteiro de validação externa com tarefas neutras, registro de observações, rastreabilidade, retorno ao backlog e testes automatizados da estrutura documental.
+- EVT-40 (#60) — Pedido de mudança adaptativa do prazo contratual de 45 para 60 dias em `docs/PEDIDO-MUDANCA-ADAPTATIVA-EVT-40.md`: análise de impacto, regra de transição com política versionada, migração não destrutiva, riscos e decisão. O SLA de 48 horas das reservas não muda.
 - EVT-08 (#28) — Script para restaurar fixtures isoladas e roteiro rastreável da review parcial, com baseline anotada e plano de falha.
 - EVT-29 (#49) — Auditoria de dependências: inventário das 36 dependências (10 diretas e 26 transitivas), fluxo de auditoria proposto em `docs/ci/dependency-audit.yml` (`pip-audit --strict` em pull requests, no `main` e toda semana; a ativação em `.github/workflows/` depende de uma permissão do token), plano de resposta a vulnerabilidades e política de atualização em `docs/SEGURANCA-DEPENDENCIAS.md`; `pytest` atualizado para `>=9.0.3,<10` por causa da PYSEC-2026-1845.
 - EVT-01 (#21) — Quatro vistas arquiteturais, decisões de banco, anexos e autenticação e ambiente local com verificação da conexão ao PostgreSQL.
@@ -61,6 +64,8 @@ Versão da entrega final da disciplina. Tag anotada `v1.0.0` no `main`; o proced
 - Documentação institucional, tema e papéis da equipe; arquivos de ambiente e instruções de Git.
 - Guia de navegação do protótipo e documentação das limitações da demonstração estática.
 - EVT-39 (#59) — Manual de operação (`docs/OPERACAO.md`) atualizado com o health check que consulta o banco (`200`/`503`), as variáveis `AMBIENTE`, `VERSAO_APP` e `NIVEL_LOG`, os logs JSON com `X-Request-ID` e alertas, o bloqueio de login e como liberar uma conta, a migração V7 e os ambientes e a plataforma já definidos.
+- EVT-08 (#28) — Baselines da review parcial identificadas pelas tags anotadas `review-parcial-evt08` (`a6b9a21`, anterior à PR #94) e `review-parcial-evt08-v2` (`189f973`), com restauração dos dados de demonstração por `scripts/restore-demo-data.ps1`.
+- EVT-48 (#68) — Pacote de entrega e conferência cruzada atualizados contra a baseline `66cc586`; passos de instalação, operação, evolução e encerramento alinhados ao código e às migrações V1–V8.
 
 ### Corrigido
 - EVT-90 (#90) — Cadastro duplicado retorna `409 EMAIL_ALREADY_REGISTERED` com mensagem clara para e-mails iguais após normalização de caixa e espaços, coberto por teste de integração.
@@ -73,11 +78,6 @@ Versão da entrega final da disciplina. Tag anotada `v1.0.0` no `main`; o proced
 
 ### Depreciado
 - Nenhum recurso foi marcado como depreciado nesta versão.
-
-### Review parcial e operação da baseline
-- `review-parcial-evt08` permanece identificada como a baseline anterior à PR [#94](https://github.com/dudanegreiro/EventFy/pull/94), baseada em `dev/ambiente.py`, no protótipo e nas migrações V1/V2.
-- A baseline pós-PR #94 deverá ser identificada por uma nova tag, como `review-parcial-evt08-v2`, somente depois do merge e da demonstração do commit correspondente.
-- Após a integração das migrações V3–V5, a restauração de dados demo deverá usar `scripts/restore-demo-data.ps1`, incluindo `public.sessao_autenticacao` no conjunto de tabelas dependentes e recompondo o vínculo `id_reserva` exigido pela V5. A execução isolada da V2 não é um procedimento válido para essa baseline.
 
 ---
 
