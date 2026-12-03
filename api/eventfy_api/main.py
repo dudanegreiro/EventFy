@@ -44,14 +44,22 @@ from eventfy_api.observability import (
     normalize_request_id,
 )
 from eventfy_api.schemas import (
+    AdminServiceResponse,
+    AdminUserResponse,
     AvailabilityCreate,
     CancellationResponse,
     DecisionResponse,
     EventCreate,
     EventResponse,
+    EventUpdate,
     ExpirationResponse,
     LoginRequest,
+    ModerationActionResponse,
+    ModerationAuditEntry,
+    ModerationChangeRequest,
     PublicService,
+    RatingCreate,
+    RatingResponse,
     ReservationCreate,
     ReservationCancellation,
     ReservationDecision,
@@ -356,6 +364,264 @@ def logout(
     )
 
 
+def _lock_active_administrator(
+    connection: psycopg.Connection,
+    administrator_id: int,
+) -> None:
+    connection.execute("SELECT pg_advisory_xact_lock(40, 1)")
+    active_administrator = connection.execute(
+        """
+        SELECT id_usuario
+        FROM public.usuario
+        WHERE id_usuario = %s
+          AND tipo_usuario = 'ADMINISTRADOR'
+          AND ativo
+        FOR SHARE
+        """,
+        (administrator_id,),
+    ).fetchone()
+    if active_administrator is None:
+        raise ApiError(
+            401,
+            "UNAUTHENTICATED",
+            "A sessao administrativa nao esta mais ativa.",
+            {"WWW-Authenticate": "Bearer"},
+        )
+
+
+@app.get("/api/admin/usuarios", response_model=list[AdminUserResponse])
+def list_users_for_moderation(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    _: dict[str, Any] = Depends(require_role("ADMINISTRADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> list[dict[str, Any]]:
+    return connection.execute(
+        """
+        SELECT id_usuario, nome, email, tipo_usuario, ativo, criado_em
+        FROM public.usuario
+        ORDER BY id_usuario
+        LIMIT %s OFFSET %s
+        """,
+        (limit, offset),
+    ).fetchall()
+
+
+@app.patch(
+    "/api/admin/usuarios/{user_id}/status",
+    response_model=ModerationActionResponse,
+)
+def moderate_user_status(
+    user_id: int,
+    request: ModerationChangeRequest,
+    administrator: dict[str, Any] = Depends(require_role("ADMINISTRADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    if request.ativo is None:
+        raise ApiError(
+            422,
+            "INVALID_MODERATION_ACTION",
+            "Esta rota aceita somente alteracoes do estado da conta.",
+        )
+    if user_id == administrator["id_usuario"] and not request.ativo:
+        raise ApiError(
+            409,
+            "CANNOT_DEACTIVATE_SELF",
+            "O administrador autenticado nao pode desativar a propria conta.",
+        )
+
+    _lock_active_administrator(connection, administrator["id_usuario"])
+    target = connection.execute(
+        """
+        SELECT id_usuario, ativo, tipo_usuario
+        FROM public.usuario
+        WHERE id_usuario = %s
+        FOR UPDATE
+        """,
+        (user_id,),
+    ).fetchone()
+    if target is None:
+        raise ApiError(404, "USER_NOT_FOUND", "Conta nao encontrada.")
+    if target["ativo"] == request.ativo:
+        raise ApiError(
+            409,
+            "ACCOUNT_STATUS_UNCHANGED",
+            "A conta ja esta no estado solicitado.",
+        )
+    if (
+        target["tipo_usuario"] == "ADMINISTRADOR"
+        and target["ativo"]
+        and not request.ativo
+    ):
+        active_admins = connection.execute(
+            """
+            SELECT count(*) AS quantidade
+            FROM public.usuario
+            WHERE tipo_usuario = 'ADMINISTRADOR' AND ativo
+            """
+        ).fetchone()["quantidade"]
+        if active_admins <= 1:
+            raise ApiError(
+                409,
+                "LAST_ACTIVE_ADMIN",
+                "A ultima conta administradora ativa nao pode ser desativada.",
+            )
+
+    updated = connection.execute(
+        """
+        UPDATE public.usuario
+        SET ativo = %s, atualizado_em = now()
+        WHERE id_usuario = %s
+        RETURNING id_usuario
+        """,
+        (request.ativo, user_id),
+    ).fetchone()
+    if not request.ativo:
+        connection.execute(
+            """
+            UPDATE public.sessao_autenticacao
+            SET revogada_em = now()
+            WHERE id_usuario = %s AND revogada_em IS NULL
+            """,
+            (user_id,),
+        )
+        if target["tipo_usuario"] == "PRESTADOR":
+            connection.execute(
+                """
+                UPDATE public.servico
+                SET visivel_catalogo = false, atualizado_em = now()
+                WHERE id_prestador = %s
+                  AND visivel_catalogo
+                """,
+                (user_id,),
+            )
+
+    action = "CONTA_REATIVADA" if request.ativo else "CONTA_DESATIVADA"
+    return connection.execute(
+        """
+        INSERT INTO public.historico_moderacao (
+            id_administrador, id_usuario_alvo, acao, motivo
+        )
+        VALUES (%s, %s, %s, %s)
+        RETURNING id_historico_moderacao, acao, id_usuario_alvo,
+                  id_servico_alvo, motivo, data_hora
+        """,
+        (administrator["id_usuario"], updated["id_usuario"], action, request.motivo),
+    ).fetchone()
+
+
+@app.get("/api/admin/servicos", response_model=list[AdminServiceResponse])
+def list_services_for_moderation(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    _: dict[str, Any] = Depends(require_role("ADMINISTRADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> list[dict[str, Any]]:
+    return connection.execute(
+        """
+        SELECT s.id_servico, s.id_prestador, u.nome AS nome_prestador,
+               s.nome, s.categoria, s.descricao, s.preco, s.localizacao,
+               s.ativo, s.visivel_catalogo, s.criado_em
+        FROM public.servico AS s
+        JOIN public.usuario AS u ON u.id_usuario = s.id_prestador
+        ORDER BY s.id_servico
+        LIMIT %s OFFSET %s
+        """,
+        (limit, offset),
+    ).fetchall()
+
+
+@app.patch(
+    "/api/admin/servicos/{service_id}/visibilidade",
+    response_model=ModerationActionResponse,
+)
+def moderate_service_visibility(
+    service_id: int,
+    request: ModerationChangeRequest,
+    administrator: dict[str, Any] = Depends(require_role("ADMINISTRADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    if request.visivel_catalogo is None:
+        raise ApiError(
+            422,
+            "INVALID_MODERATION_ACTION",
+            "Esta rota aceita somente alteracoes de visibilidade da publicacao.",
+        )
+    _lock_active_administrator(connection, administrator["id_usuario"])
+    service = connection.execute(
+        """
+        SELECT id_servico, visivel_catalogo
+        FROM public.servico
+        WHERE id_servico = %s
+        FOR UPDATE
+        """,
+        (service_id,),
+    ).fetchone()
+    if service is None:
+        raise ApiError(404, "SERVICE_NOT_FOUND", "Servico nao encontrado.")
+    if service["visivel_catalogo"] == request.visivel_catalogo:
+        raise ApiError(
+            409,
+            "SERVICE_VISIBILITY_UNCHANGED",
+            "A publicacao ja esta no estado de visibilidade solicitado.",
+        )
+
+    updated = connection.execute(
+        """
+        UPDATE public.servico
+        SET visivel_catalogo = %s, atualizado_em = now()
+        WHERE id_servico = %s
+        RETURNING id_servico
+        """,
+        (request.visivel_catalogo, service_id),
+    ).fetchone()
+    action = "SERVICO_RESTAURADO" if request.visivel_catalogo else "SERVICO_OCULTADO"
+    return connection.execute(
+        """
+        INSERT INTO public.historico_moderacao (
+            id_administrador, id_servico_alvo, acao, motivo
+        )
+        VALUES (%s, %s, %s, %s)
+        RETURNING id_historico_moderacao, acao, id_usuario_alvo,
+                  id_servico_alvo, motivo, data_hora
+        """,
+        (
+            administrator["id_usuario"],
+            updated["id_servico"],
+            action,
+            request.motivo,
+        ),
+    ).fetchone()
+
+
+@app.get("/api/admin/moderacoes", response_model=list[ModerationAuditEntry])
+def list_moderation_history(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    _: dict[str, Any] = Depends(require_role("ADMINISTRADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> list[dict[str, Any]]:
+    return connection.execute(
+        """
+        SELECT h.id_historico_moderacao, h.id_administrador,
+               admin.nome AS nome_administrador, h.id_usuario_alvo,
+               target_user.nome AS nome_usuario_alvo, h.id_servico_alvo,
+               target_service.nome AS nome_servico_alvo, h.acao, h.motivo,
+               h.data_hora
+        FROM public.historico_moderacao AS h
+        JOIN public.usuario AS admin
+          ON admin.id_usuario = h.id_administrador
+        LEFT JOIN public.usuario AS target_user
+          ON target_user.id_usuario = h.id_usuario_alvo
+        LEFT JOIN public.servico AS target_service
+          ON target_service.id_servico = h.id_servico_alvo
+        ORDER BY h.data_hora DESC, h.id_historico_moderacao DESC
+        LIMIT %s OFFSET %s
+        """,
+        (limit, offset),
+    ).fetchall()
+
+
 def _validate_catalog_period(
     data_inicio: datetime | None,
     data_fim: datetime | None,
@@ -402,6 +668,48 @@ def _service_has_active_reservations(
         """,
         (service_id,),
     ).fetchone()["possui_reservas_ativas"]
+
+
+def _event_has_active_reservations(
+    connection: psycopg.Connection,
+    event_id: int,
+) -> bool:
+    return connection.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1
+            FROM public.reserva
+            WHERE id_evento = %s
+              AND ativo
+              AND status IN ('SOLICITADA', 'EM_ANALISE', 'APROVADA', 'CONFIRMADA')
+        ) AS possui_reservas_ativas
+        """,
+        (event_id,),
+    ).fetchone()["possui_reservas_ativas"]
+
+
+def _owned_event(
+    connection: psycopg.Connection,
+    event_id: int,
+    user: dict[str, Any],
+) -> dict[str, Any]:
+    event = connection.execute(
+        """
+        SELECT id_evento, id_organizador, nome, descricao,
+               data_inicio, data_fim, local, ativo
+        FROM public.evento
+        WHERE id_evento = %s
+        FOR UPDATE
+        """,
+        (event_id,),
+    ).fetchone()
+    if event is None:
+        raise ApiError(404, "EVENT_NOT_FOUND", "Evento nao encontrado.")
+    if event["id_organizador"] != user["id_usuario"]:
+        raise ApiError(403, "FORBIDDEN", "Voce nao e titular deste evento.")
+    if not event["ativo"]:
+        raise ApiError(409, "EVENT_INACTIVE", "O evento ja esta desativado.")
+    return event
 
 
 def _owned_service(
@@ -460,9 +768,11 @@ def list_services(
     rows = connection.execute(
         """
         SELECT s.id_servico, s.nome, s.categoria, s.descricao,
-               s.preco, s.id_prestador, s.localizacao, s.ativo
+               s.preco, s.id_prestador, s.localizacao, s.ativo,
+               s.visivel_catalogo
         FROM public.servico AS s
-        WHERE s.ativo
+        JOIN public.usuario AS u ON u.id_usuario = s.id_prestador
+        WHERE s.ativo AND s.visivel_catalogo AND u.ativo
           AND (%s::text IS NULL OR lower(s.categoria) = lower(%s))
           AND (
               %s::text IS NULL
@@ -545,10 +855,12 @@ def get_service(
 ) -> dict[str, Any]:
     service = connection.execute(
         """
-        SELECT id_servico, nome, categoria, descricao, preco, id_prestador,
-               localizacao, ativo
-        FROM public.servico
-        WHERE id_servico = %s AND ativo
+        SELECT s.id_servico, s.nome, s.categoria, s.descricao, s.preco,
+               s.id_prestador, s.localizacao, s.ativo, s.visivel_catalogo
+        FROM public.servico AS s
+        JOIN public.usuario AS u ON u.id_usuario = s.id_prestador
+        WHERE s.id_servico = %s AND s.ativo AND s.visivel_catalogo
+          AND u.ativo
         """,
         (service_id,),
     ).fetchone()
@@ -592,7 +904,7 @@ def create_service(
         )
         VALUES (%s, %s, %s, %s, %s, %s)
         RETURNING id_servico, id_prestador, nome, categoria, descricao,
-                  preco, localizacao, ativo
+                  preco, localizacao, ativo, visivel_catalogo
         """,
         (
             user["id_usuario"],
@@ -613,7 +925,7 @@ def list_provider_services(
     return connection.execute(
         """
         SELECT id_servico, id_prestador, nome, categoria, descricao,
-               preco, localizacao, ativo
+               preco, localizacao, ativo, visivel_catalogo
         FROM public.servico
         WHERE id_prestador = %s
         ORDER BY id_servico
@@ -647,7 +959,7 @@ def update_service(
         SET {assignments}, atualizado_em = now()
         WHERE id_servico = %s
         RETURNING id_servico, id_prestador, nome, categoria, descricao,
-                  preco, localizacao, ativo
+                  preco, localizacao, ativo, visivel_catalogo
         """,
         values,
     ).fetchone()
@@ -842,7 +1154,7 @@ def download_service_file(
         SELECT f.nome_original, f.tipo_mime, f.url
         FROM public.arquivo AS f
         JOIN public.servico AS s ON s.id_servico = f.id_servico
-        WHERE f.url = %s AND f.ativo AND s.ativo
+        WHERE f.url = %s AND f.ativo AND s.ativo AND s.visivel_catalogo
         """,
         (f"/api/arquivos/{file_key}",),
     ).fetchone()
@@ -930,6 +1242,76 @@ def list_events(
     ).fetchall()
 
 
+@app.patch("/api/eventos/{event_id}", response_model=EventResponse)
+def update_event(
+    event_id: int,
+    request: EventUpdate,
+    user: dict[str, Any] = Depends(require_role("ORGANIZADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    event = _owned_event(connection, event_id, user)
+    changes = request.model_dump(exclude_unset=True)
+
+    start = changes.get("data_inicio", event["data_inicio"])
+    end = changes.get("data_fim", event["data_fim"])
+    if end < start:
+        raise ApiError(
+            422,
+            "INVALID_EVENT_PERIOD",
+            "O fim do evento deve ser igual ou posterior ao inicio.",
+        )
+
+    protected_fields = {"data_inicio", "data_fim", "local"}
+    changed_protected_fields = {
+        field
+        for field in protected_fields.intersection(changes)
+        if changes[field] != event[field]
+    }
+    if changed_protected_fields and _event_has_active_reservations(
+        connection, event_id
+    ):
+        raise ApiError(
+            409,
+            "EVENT_HAS_ACTIVE_RESERVATIONS",
+            "Periodo e local nao podem ser alterados enquanto houver reservas ativas.",
+        )
+
+    assignments = ", ".join(f"{field} = %s" for field in changes)
+    return connection.execute(
+        f"""
+        UPDATE public.evento
+        SET {assignments}, atualizado_em = now()
+        WHERE id_evento = %s
+        RETURNING id_evento, id_organizador, nome, descricao,
+                  data_inicio, data_fim, local, criado_em
+        """,
+        (*changes.values(), event_id),
+    ).fetchone()
+
+
+@app.delete("/api/eventos/{event_id}", status_code=204)
+def deactivate_event(
+    event_id: int,
+    user: dict[str, Any] = Depends(require_role("ORGANIZADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> None:
+    _owned_event(connection, event_id, user)
+    if _event_has_active_reservations(connection, event_id):
+        raise ApiError(
+            409,
+            "EVENT_HAS_ACTIVE_RESERVATIONS",
+            "O evento nao pode ser desativado enquanto houver reservas ativas.",
+        )
+    connection.execute(
+        """
+        UPDATE public.evento
+        SET ativo = false, atualizado_em = now()
+        WHERE id_evento = %s
+        """,
+        (event_id,),
+    )
+
+
 def _reservation_for_user(
     connection: psycopg.Connection,
     reservation_id: int,
@@ -940,10 +1322,12 @@ def _reservation_for_user(
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
                r.motivo_recusa, r.criado_em, e.id_organizador,
-               e.data_inicio AS evento_data_inicio, s.id_prestador
+               e.data_inicio AS evento_data_inicio, s.id_prestador,
+               e.nome AS nome_evento, u.nome AS nome_solicitante
         FROM public.reserva AS r
         JOIN public.evento AS e ON e.id_evento = r.id_evento
         JOIN public.servico AS s ON s.id_servico = r.id_servico
+        JOIN public.usuario AS u ON u.id_usuario = r.id_solicitante
         WHERE r.id_reserva = %s AND r.ativo
         FOR UPDATE OF r
         """,
@@ -1139,6 +1523,7 @@ def create_reservation(
         SELECT id_evento, data_inicio, data_fim
         FROM public.evento
         WHERE id_evento = %s AND id_organizador = %s AND ativo
+        FOR UPDATE
         """,
         (request.id_evento, user["id_usuario"]),
     ).fetchone()
@@ -1156,10 +1541,14 @@ def create_reservation(
 
     service = connection.execute(
         """
-        SELECT id_servico
-        FROM public.servico
-        WHERE id_servico = %s AND ativo
-        FOR UPDATE
+        SELECT s.id_servico
+        FROM public.servico AS s
+        JOIN public.usuario AS u ON u.id_usuario = s.id_prestador
+        WHERE s.id_servico = %s
+          AND s.ativo
+          AND s.visivel_catalogo
+          AND u.ativo
+        FOR UPDATE OF s
         """,
         (request.id_servico,),
     ).fetchone()
@@ -1243,8 +1632,13 @@ def create_reservation(
     return reservation
 
 
+# Estados aceitos no filtro da fila (?status=).
+RESERVATION_STATUS_PATTERN = "^(SOLICITADA|EM_ANALISE|APROVADA|CONFIRMADA|RECUSADA|CANCELADA|EXPIRADA|FINALIZADA)$"
+
+
 @app.get("/api/reservas", response_model=list[ReservationResponse])
 def list_reservations(
+    status: str | None = Query(default=None, pattern=RESERVATION_STATUS_PATTERN),
     user: dict[str, Any] = Depends(get_current_user),
     connection: psycopg.Connection = Depends(get_connection),
 ) -> list[dict[str, Any]]:
@@ -1267,13 +1661,17 @@ def list_reservations(
         f"""
         SELECT r.id_reserva, r.id_evento, r.id_servico, r.id_solicitante,
                r.status, r.data_inicio, r.data_fim, r.observacao,
-               r.motivo_recusa, r.criado_em
+               r.motivo_recusa, r.criado_em,
+               e.nome AS nome_evento, u.nome AS nome_solicitante
         FROM public.reserva AS r
         JOIN public.servico AS s ON s.id_servico = r.id_servico
+        JOIN public.evento AS e ON e.id_evento = r.id_evento
+        JOIN public.usuario AS u ON u.id_usuario = r.id_solicitante
         WHERE r.ativo AND {predicate}
+          AND (%s::varchar IS NULL OR r.status = %s::varchar)
         ORDER BY r.criado_em DESC, r.id_reserva DESC
         """,
-        (user["id_usuario"],),
+        (user["id_usuario"], status, status),
     ).fetchall()
 
 
@@ -1565,6 +1963,65 @@ def reservation_history(
         """,
         (reservation_id,),
     ).fetchall()
+
+
+@app.post(
+    "/api/reservas/{reservation_id}/avaliacao",
+    status_code=201,
+    response_model=RatingResponse,
+)
+def rate_reservation(
+    reservation_id: int,
+    request: RatingCreate,
+    user: dict[str, Any] = Depends(require_role("ORGANIZADOR")),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    """Registra a nota do organizador titular, uma unica vez (RF17, RN12)."""
+    reservation = _reservation_for_user(connection, reservation_id, user)
+    if reservation["status"] != "FINALIZADA":
+        raise ApiError(
+            409,
+            "RESERVATION_NOT_FINALIZED",
+            "Somente reservas finalizadas podem ser avaliadas.",
+        )
+    try:
+        return connection.execute(
+            """
+            INSERT INTO public.avaliacao (id_reserva, id_avaliador, nota)
+            VALUES (%s, %s, %s)
+            RETURNING id_avaliacao, id_reserva, nota, criado_em
+            """,
+            (reservation_id, user["id_usuario"], request.nota),
+        ).fetchone()
+    except UniqueViolation:
+        raise ApiError(
+            409,
+            "RESERVATION_ALREADY_RATED",
+            "Esta reserva ja foi avaliada.",
+        ) from None
+
+
+@app.get(
+    "/api/reservas/{reservation_id}/avaliacao",
+    response_model=RatingResponse,
+)
+def get_reservation_rating(
+    reservation_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+    connection: psycopg.Connection = Depends(get_connection),
+) -> dict[str, Any]:
+    _reservation_for_user(connection, reservation_id, user)
+    rating = connection.execute(
+        """
+        SELECT id_avaliacao, id_reserva, nota, criado_em
+        FROM public.avaliacao
+        WHERE id_reserva = %s
+        """,
+        (reservation_id,),
+    ).fetchone()
+    if rating is None:
+        raise ApiError(404, "RATING_NOT_FOUND", "Esta reserva ainda nao foi avaliada.")
+    return rating
 
 
 @app.exception_handler(UniqueViolation)

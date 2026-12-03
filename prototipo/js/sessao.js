@@ -29,6 +29,12 @@
         reservations.textContent = session.role === 'PRESTADOR' ? 'Solicitações' : 'Minhas reservas';
         links.appendChild(reservations);
       }
+      if (session.role === 'ORGANIZADOR') {
+        const events = document.createElement('a');
+        events.href = 'eventos.html';
+        events.textContent = 'Meus eventos';
+        links.appendChild(events);
+      }
 
       const who = document.createElement('span');
       who.className = 'session-role';

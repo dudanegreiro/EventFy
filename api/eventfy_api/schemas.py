@@ -61,6 +61,66 @@ class UserResponse(BaseModel):
     tipo_usuario: Literal["ORGANIZADOR", "PRESTADOR", "ADMINISTRADOR"]
 
 
+class AdminUserResponse(UserResponse):
+    ativo: bool
+    criado_em: datetime
+
+
+class AdminServiceResponse(BaseModel):
+    id_servico: int
+    id_prestador: int
+    nome_prestador: str
+    nome: str
+    categoria: str
+    descricao: str | None
+    preco: Decimal
+    localizacao: str | None
+    ativo: bool
+    visivel_catalogo: bool
+    criado_em: datetime
+
+
+class ModerationChangeRequest(BaseModel):
+    ativo: bool | None = None
+    visivel_catalogo: bool | None = None
+    motivo: str = Field(min_length=10, max_length=500)
+
+    @field_validator("motivo")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Informe o motivo da acao administrativa.")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_single_action(self) -> "ModerationChangeRequest":
+        if (self.ativo is None) == (self.visivel_catalogo is None):
+            raise ValueError("Informe ativo ou visivel_catalogo, mas nao ambos.")
+        return self
+
+
+class ModerationActionResponse(BaseModel):
+    id_historico_moderacao: int
+    acao: Literal[
+        "CONTA_DESATIVADA",
+        "CONTA_REATIVADA",
+        "SERVICO_OCULTADO",
+        "SERVICO_RESTAURADO",
+    ]
+    id_usuario_alvo: int | None
+    id_servico_alvo: int | None
+    motivo: str
+    data_hora: datetime
+
+
+class ModerationAuditEntry(ModerationActionResponse):
+    id_administrador: int
+    nome_administrador: str
+    nome_usuario_alvo: str | None = None
+    nome_servico_alvo: str | None = None
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
@@ -82,10 +142,17 @@ class PeriodModel(BaseModel):
         return self
 
 
-class EventCreate(PeriodModel):
+class EventCreate(BaseModel):
     nome: str = Field(min_length=1, max_length=160)
     descricao: str | None = Field(default=None, max_length=4000)
+    data_inicio: datetime
+    data_fim: datetime
     local: str = Field(min_length=1, max_length=200)
+
+    @field_validator("data_inicio", "data_fim")
+    @classmethod
+    def validate_event_timezone(cls, value: datetime) -> datetime:
+        return require_timezone(value)
 
     @field_validator("nome", "local")
     @classmethod
@@ -94,6 +161,50 @@ class EventCreate(PeriodModel):
         if not normalized:
             raise ValueError("O campo nao pode ficar vazio.")
         return normalized
+
+    @model_validator(mode="after")
+    def validate_event_period(self) -> "EventCreate":
+        if self.data_fim < self.data_inicio:
+            raise ValueError("data_fim deve ser igual ou posterior a data_inicio.")
+        return self
+
+
+class EventUpdate(BaseModel):
+    nome: str | None = Field(default=None, min_length=1, max_length=160)
+    descricao: str | None = Field(default=None, max_length=4000)
+    data_inicio: datetime | None = None
+    data_fim: datetime | None = None
+    local: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @field_validator("data_inicio", "data_fim")
+    @classmethod
+    def validate_event_timezone(cls, value: datetime | None) -> datetime | None:
+        return require_timezone(value) if value is not None else None
+
+    @field_validator("nome", "local")
+    @classmethod
+    def validate_nonblank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("O campo nao pode ficar vazio.")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_patch(self) -> "EventUpdate":
+        if not self.model_fields_set:
+            raise ValueError("Informe ao menos um campo para atualizar.")
+        for field in ("nome", "data_inicio", "data_fim", "local"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} nao pode ser nulo.")
+        if (
+            self.data_inicio is not None
+            and self.data_fim is not None
+            and self.data_fim < self.data_inicio
+        ):
+            raise ValueError("data_fim deve ser igual ou posterior a data_inicio.")
+        return self
 
 
 class ReservationCreate(PeriodModel):
@@ -144,6 +255,7 @@ class PublicService(BaseModel):
     id_prestador: int
     localizacao: str | None = None
     ativo: bool = True
+    visivel_catalogo: bool = True
     arquivos: list["ServiceFile"] = Field(default_factory=list)
     disponibilidades: list["AvailablePeriod"] = Field(default_factory=list)
 
@@ -245,6 +357,8 @@ class ReservationResponse(BaseModel):
     observacao: str | None = None
     motivo_recusa: str | None = None
     criado_em: datetime
+    nome_evento: str | None = None
+    nome_solicitante: str | None = None
 
 
 class TransitionResponse(BaseModel):
@@ -280,3 +394,18 @@ class ReservationHistoryEntry(BaseModel):
     motivo: str | None
     autor_nome: str
     autor_perfil: str | None
+
+
+class RatingCreate(BaseModel):
+    """Nota da avaliacao: inteiro de 1 a 5, sem comentario (RF17, RN12, DP05)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    nota: int = Field(ge=1, le=5, strict=True)
+
+
+class RatingResponse(BaseModel):
+    id_avaliacao: int
+    id_reserva: int
+    nota: int
+    criado_em: datetime

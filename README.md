@@ -13,11 +13,11 @@
 
 ## Baseline e operacao pos-PR94
 
-A baseline documental desta entrega e o commit `5e15fa1`, merge da PR #94. Ela inclui a API FastAPI, autenticacao, migracoes V1 a V5, contrato em [`docs/API.md`](./docs/API.md), testes PostgreSQL e o prototipo estatico.
+A baseline de partida desta entrega e o commit `5e15fa1`, merge da PR #94. Ela inclui a API FastAPI, autenticacao, migracoes V1 a V5, contrato em [`docs/API.md`](./docs/API.md), testes PostgreSQL e o prototipo estatico. A EVT-20 acrescenta a migracao V6 e as rotas administrativas descritas no contrato.
 
 Pre-requisitos: Git 2.x, Python 3.14, PostgreSQL 17.x, `psql` e `createdb` no `PATH`. Instale as dependencias com `python -m pip install -r requirements-dev.txt`, copie `.env.example` para `.env` e configure somente valores locais para `URL_DO_BANCO`, `CHAVE_SECRETA_JWT` e `LOCAL_DOS_ARQUIVOS`. O repositorio nao deve conter segredos ou dados pessoais reais.
 
-Aplique as migracoes com `scripts/db-setup.ps1 -Username eventfy_dev`; o script registra checksums e aplica V1 a V5 em ordem. Execute `pytest -q` duas vezes contra o banco de testes; a baseline espera `18 passed` em cada rodada. Inicie a API com `uvicorn eventfy_api.main:app --app-dir api --env-file .env --reload` e confira `/api/health` e `/docs`.
+Aplique as migracoes com `scripts/db-setup.ps1 -Username eventfy_dev`; o script registra checksums e aplica V1 a V6 em ordem. Execute `pytest -q` duas vezes contra o banco de testes; a baseline original espera `18 passed` em cada rodada. Inicie a API com `uvicorn eventfy_api.main:app --app-dir api --env-file .env --reload` e confira `/api/health` e `/docs`.
 
 A operacao, os limites e a conferencia cruzada estao em [`docs/README_ENTREGA.md`](./docs/README_ENTREGA.md) e [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md).
 
@@ -102,9 +102,9 @@ O sistema considera diferentes papéis envolvidos no processo de organização d
 |---|---|
 | 🧑‍💼 **Organizador** | Usuário responsável por criar e gerenciar eventos e solicitar serviços para esses eventos. |
 | 🏢 **Prestador ou fornecedor** | Usuário responsável por disponibilizar serviços ou estruturas e analisar solicitações de reserva. |
-| 🛡️ **Administrador** | O requisito RF20 especifica gerenciamento de contas e moderação de publicações. A inclusão dessa funcionalidade no MVP depende da decisão registrada em “Decisões que dependem da equipe”. |
+| 🛡️ **Administrador** | Gerencia contas e modera publicações conforme RF20; as rotas implementadas estão em [`docs/API.md`](./docs/API.md). |
 
-As permissões dos papéis estão especificadas em [`docs/REQUISITOS.md`](./docs/REQUISITOS.md). A decisão pendente refere-se à inclusão da administração e moderação no escopo do MVP, não à existência do papel nos requisitos.
+As permissões dos papéis estão especificadas em [`docs/REQUISITOS.md`](./docs/REQUISITOS.md). A administração e moderação estão implementadas no backend conforme a EVT-20.
 
 ---
 
@@ -188,6 +188,16 @@ Para restaurar os dados isolados da review parcial, execute `.\scripts\restore-d
 
 Consulte [Banco de dados local](./docs/DATABASE.md) para os pré-requisitos e detalhes do script.
 
+### Baselines da review parcial
+
+A tag `review-parcial-evt08` identifica a baseline demonstrada antes da integração da PR [#94](https://github.com/dudanegreiro/EventFy/pull/94): `dev/ambiente.py`, protótipo navegável e migrações V1/V2. Ela não deve ser usada para representar a API completa.
+
+Depois que a PR #94 for integrada à `main`, a baseline executável passa a incluir as migrações V1–V5, a API e os testes do backend. Nesse momento, crie uma nova tag, por exemplo `review-parcial-evt08-v2`, apontando para o commit efetivamente demonstrado. Esta documentação não cria nem move tags.
+
+Na baseline pós-PR #94, a restauração dos dados de demonstração deve usar exclusivamente `scripts/restore-demo-data.ps1`. O procedimento deve truncar as tabelas dependentes incluindo `public.sessao_autenticacao`, usar `CASCADE` de forma restrita ao banco de demonstração e reaplicar a composição de dados exigida pela V5. Não execute apenas `V2__seed_demo_data.sql` depois de V5: isso pode deixar a reserva demo `APROVADA` sem o vínculo `id_reserva` do bloqueio de agenda e fazer a confirmação falhar com `409 MISSING_SCHEDULE_BLOCK`.
+
+Enquanto a PR #94 não estiver na `main`, siga apenas o procedimento compatível com as migrações disponíveis neste checkout, descrito em [`docs/DATABASE.md`](./docs/DATABASE.md).
+
 Na raiz do projeto, prepare o ambiente conforme seu sistema.
 
 **Windows (PowerShell)**
@@ -245,6 +255,7 @@ A política de uso da cobertura e as áreas justificadamente sem cobertura const
 
 | Documento | Descrição |
 |---|---|
+| [`docs/SEGURANCA-SEGREDOS.md`](./docs/SEGURANCA-SEGREDOS.md) | Política de proteção de segredos, auditoria do histórico e plano de resposta a vazamento |
 | [`docs/VALIDACAO-USUARIO-EVT-24.md`](./docs/VALIDACAO-USUARIO-EVT-24.md) | Roteiro e relatório de validação do fluxo principal com usuário externo |
 | [`docs/REVIEW-PARCIAL-EVT-08.md`](./docs/REVIEW-PARCIAL-EVT-08.md) | Baseline e roteiro da demonstração parcial com plano de falha |
 | [`docs/DATABASE.md`](./docs/DATABASE.md) | Configuração do PostgreSQL, migrações e dados de demonstração |
@@ -287,7 +298,6 @@ Projeto desenvolvido para a disciplina de **Engenharia de Software** da Universi
 ### Decisões que dependem da equipe
 
 - Confirmar a correspondência entre “Duda Negreiro” e “Eduarda Negreiro”, a atribuição de Product Owner e o mapeamento dos papéis Pessoa 1–5 para os integrantes. O plano de divisão de tarefas disponível não identifica os nomes por pessoa.
-- Decidir se administração e moderação (RF20) integram o MVP. O requisito está especificado, mas não consta no escopo ativo de [`DESCOBERTA.md`](./DESCOBERTA.md).
 - Aprovar a licença de distribuição antes de criar um arquivo `LICENSE`.
 - Revisar as decisões da [EVT-01](./ARQUITETURA.md) no pull request da entrega.
 - Realizar e registrar a validação de usabilidade do protótipo e a linha de base quantitativa descrita em [`docs/TEMA.md`](./docs/TEMA.md).

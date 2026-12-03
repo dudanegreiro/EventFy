@@ -19,6 +19,7 @@ from conftest import (
     create_event,
 )
 from eventfy_api.config import Settings
+from eventfy_api.scheduled_jobs import JOB_LOCK_ID, run_once
 
 
 @pytest.fixture(autouse=True)
@@ -529,6 +530,75 @@ def test_inactive_user_cannot_login_or_use_an_existing_token(
             )
 
 
+def test_moderation_deactivates_provider_services_and_revokes_sessions(
+    client: TestClient,
+    test_settings: Settings,
+) -> None:
+    admin_token = access_token(client, ADMIN_EMAIL)
+    provider_token = access_token(client, PROVIDER_EMAIL)
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    provider_headers = {"Authorization": f"Bearer {provider_token}"}
+
+    with psycopg.connect(
+        test_settings.url_do_banco,
+        row_factory=dict_row,
+    ) as connection:
+        provider_id = connection.execute(
+            "SELECT id_usuario FROM public.usuario WHERE email = %s",
+            (PROVIDER_EMAIL,),
+        ).fetchone()["id_usuario"]
+        admin_id = connection.execute(
+            "SELECT id_usuario FROM public.usuario WHERE email = %s",
+            (ADMIN_EMAIL,),
+        ).fetchone()["id_usuario"]
+
+    deactivated = client.patch(
+        f"/api/admin/usuarios/{provider_id}/status",
+        headers=admin_headers,
+        json={"ativo": False, "motivo": "Conta suspensa para revisao."},
+    )
+    assert deactivated.status_code == 200, deactivated.text
+    assert client.get("/api/servicos/1001").status_code == 404
+    assert (
+        client.get(
+            "/api/prestador/servicos",
+            headers=provider_headers,
+        ).status_code
+        == 401
+    )
+
+    event = create_event(
+        client,
+        access_token(client, ORGANIZER_EMAIL),
+        "Moderacao",
+    )
+    denied = client.post(
+        "/api/reservas",
+        headers={"Authorization": f"Bearer {access_token(client, ORGANIZER_EMAIL)}"},
+        json={
+            "id_evento": event["id_evento"],
+            "id_servico": 1001,
+            "data_inicio": "2030-06-10T18:00:00Z",
+            "data_fim": "2030-06-10T21:00:00Z",
+        },
+    )
+    assert denied.status_code == 404
+
+    self_deactivation = client.patch(
+        f"/api/admin/usuarios/{admin_id}/status",
+        headers=admin_headers,
+        json={"ativo": False, "motivo": "Tentativa de auto suspensao."},
+    )
+    assert self_deactivation.status_code == 409
+
+    short_reason = client.patch(
+        f"/api/admin/usuarios/{provider_id}/status",
+        headers=admin_headers,
+        json={"ativo": True, "motivo": "curto"},
+    )
+    assert short_reason.status_code == 422
+
+
 def test_authorization_enforces_roles_and_ignores_role_claim(
     client: TestClient,
     test_settings: Settings,
@@ -963,6 +1033,103 @@ def test_cancellation_after_event_start_is_rejected(
     assert cancelled.json()["error"]["code"] == "CANCELLATION_WINDOW_CLOSED"
 
 
+def test_scheduled_job_returns_empty_when_advisory_lock_is_busy(
+    test_settings: Settings,
+) -> None:
+    with psycopg.connect(
+        test_settings.url_do_banco,
+        row_factory=dict_row,
+    ) as holder:
+        acquired = holder.execute(
+            "SELECT pg_try_advisory_xact_lock(%s) AS acquired",
+            (JOB_LOCK_ID,),
+        ).fetchone()["acquired"]
+        assert acquired
+        assert run_once(test_settings) == {
+            "reservas_expiradas": [],
+            "reservas_finalizadas": [],
+        }
+        holder.rollback()
+
+
+def test_scheduled_job_finalizes_confirmed_reservation_once(
+    client: TestClient,
+    service_availability: None,
+    test_settings: Settings,
+) -> None:
+    organizer_token = access_token(client, ORGANIZER_EMAIL)
+    provider_token = access_token(client, PROVIDER_EMAIL)
+    organizer_headers = {"Authorization": f"Bearer {organizer_token}"}
+    provider_headers = {"Authorization": f"Bearer {provider_token}"}
+
+    event = create_event(client, organizer_token, "Job finalizacao")
+    created = client.post(
+        "/api/reservas",
+        headers=organizer_headers,
+        json={
+            "id_evento": event["id_evento"],
+            "id_servico": 1001,
+            "data_inicio": "2030-06-10T18:00:00Z",
+            "data_fim": "2030-06-10T21:00:00Z",
+        },
+    )
+    assert created.status_code == 201, created.text
+    reservation_id = created.json()["id_reserva"]
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/analise",
+            headers=provider_headers,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/decisao",
+            headers=provider_headers,
+            json={"decisao": "APROVADA"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/confirmacao",
+            headers=organizer_headers,
+        ).status_code
+        == 200
+    )
+
+    with psycopg.connect(test_settings.url_do_banco) as connection:
+        connection.execute(
+            """
+            UPDATE public.reserva
+            SET data_inicio = now() - interval '2 hours',
+                data_fim = now() - interval '1 hour',
+                atualizado_em = now()
+            WHERE id_reserva = %s
+            """,
+            (reservation_id,),
+        )
+
+    first = run_once(test_settings)
+    assert reservation_id in first["reservas_finalizadas"]
+    assert run_once(test_settings)["reservas_finalizadas"] == []
+
+    reservation = client.get(
+        f"/api/reservas/{reservation_id}",
+        headers=organizer_headers,
+    )
+    assert reservation.status_code == 200
+    assert reservation.json()["status"] == "FINALIZADA"
+
+    history = client.get(
+        f"/api/reservas/{reservation_id}/historico",
+        headers=organizer_headers,
+    )
+    assert history.status_code == 200
+    assert history.json()[-1]["status_novo"] == "FINALIZADA"
+    assert history.json()[-1]["id_usuario"] is None
+
+
 def test_expiration_job_expires_each_unanswered_stage(
     client: TestClient,
     service_availability: None,
@@ -1353,3 +1520,118 @@ def test_reservation_queue_and_detail_align_expiration_before_job(
         requested_id: 1,
         approved_id: 1,
     }
+
+
+def test_event_management_enforces_active_reservation_rules(
+    client: TestClient,
+    service_availability: None,
+) -> None:
+    organizer_token = access_token(client, ORGANIZER_EMAIL)
+    provider_token = access_token(client, PROVIDER_EMAIL)
+    organizer_headers = {"Authorization": f"Bearer {organizer_token}"}
+    provider_headers = {"Authorization": f"Bearer {provider_token}"}
+
+    equal_period = client.post(
+        "/api/eventos",
+        headers=organizer_headers,
+        json={
+            "nome": "Evento de duracao zero",
+            "descricao": "Descricao inicial.",
+            "data_inicio": "2032-01-10T17:00:00Z",
+            "data_fim": "2032-01-10T17:00:00Z",
+            "local": "Palmas - TO",
+        },
+    )
+    assert equal_period.status_code == 201, equal_period.text
+    assert equal_period.json()["data_inicio"] == equal_period.json()["data_fim"]
+
+    event = create_event(client, organizer_token, "Evento com reserva ativa", day=26)
+    invalid_period = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={
+            "data_inicio": "2030-06-26T23:00:00Z",
+            "data_fim": "2030-06-26T17:00:00Z",
+        },
+    )
+    assert invalid_period.status_code == 422
+
+    reservation = client.post(
+        "/api/reservas",
+        headers=organizer_headers,
+        json={
+            "id_evento": event["id_evento"],
+            "id_servico": 1001,
+            "data_inicio": "2030-06-26T18:00:00Z",
+            "data_fim": "2030-06-26T21:00:00Z",
+        },
+    )
+    assert reservation.status_code == 201, reservation.text
+    reservation_id = reservation.json()["id_reserva"]
+
+    descriptive_edit = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={"nome": "Nome atualizado", "descricao": "Descricao atualizada."},
+    )
+    assert descriptive_edit.status_code == 200, descriptive_edit.text
+    assert descriptive_edit.json()["nome"] == "Nome atualizado"
+    assert descriptive_edit.json()["descricao"] == "Descricao atualizada."
+
+    location_edit = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={"local": "Outro local"},
+    )
+    assert location_edit.status_code == 409
+    assert location_edit.json()["error"]["code"] == "EVENT_HAS_ACTIVE_RESERVATIONS"
+
+    period_edit = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={"data_inicio": "2030-06-26T16:00:00Z"},
+    )
+    assert period_edit.status_code == 409
+    assert period_edit.json()["error"]["code"] == "EVENT_HAS_ACTIVE_RESERVATIONS"
+
+    deletion = client.delete(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+    )
+    assert deletion.status_code == 409
+    assert deletion.json()["error"]["code"] == "EVENT_HAS_ACTIVE_RESERVATIONS"
+
+    assert (
+        client.post(
+            f"/api/reservas/{reservation_id}/analise",
+            headers=provider_headers,
+        ).status_code
+        == 200
+    )
+    refusal = client.post(
+        f"/api/reservas/{reservation_id}/decisao",
+        headers=provider_headers,
+        json={"decisao": "RECUSADA", "motivo": "Agenda indisponivel."},
+    )
+    assert refusal.status_code == 200, refusal.text
+
+    event_edit = client.patch(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+        json={
+            "data_inicio": "2030-06-26T16:00:00Z",
+            "local": "Novo local",
+        },
+    )
+    assert event_edit.status_code == 200, event_edit.text
+    assert event_edit.json()["local"] == "Novo local"
+
+    deletion = client.delete(
+        f"/api/eventos/{event['id_evento']}",
+        headers=organizer_headers,
+    )
+    assert deletion.status_code == 204
+    listed_events = client.get("/api/eventos", headers=organizer_headers)
+    assert listed_events.status_code == 200
+    listed_event_ids = {item["id_evento"] for item in listed_events.json()}
+    assert event["id_evento"] not in listed_event_ids
