@@ -8,6 +8,9 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ## [Unreleased]
 
+### Adicionado
+- EVT-13 (#33) — Tela de criação de conta no protótipo (`prototipo/cadastro.html`), com escolha entre organizador e prestador, validação da senha e da confirmação, mensagem clara para e-mail já cadastrado e entrada automática depois do cadastro (RF01).
+
 ---
 
 ## [1.0.0] - 2026-12-03

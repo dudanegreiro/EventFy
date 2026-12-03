@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EventFy — Criar conta</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <header><div class="brand">Event<span>Fy</span></div><a href="index.html">Início</a></header>
+  <main class="container narrow">
+    <p class="eyebrow">NOVA CONTA</p>
+    <h1>Criar conta</h1>
+    <p class="muted">Crie sua conta para solicitar reservas para os seus eventos ou para oferecer os seus serviços no catálogo.</p>
+    <p id="signup-error" class="form-error" role="alert" hidden></p>
+    <form id="signup-form" novalidate>
+      <fieldset class="role-choice">
+        <legend>Como você vai usar o EventFy?</legend>
+        <label class="role-option">
+          <input type="radio" name="tipo_usuario" value="ORGANIZADOR" checked>
+          <span><strong>Organizar eventos</strong><small>Encontrar serviços e solicitar reservas.</small></span>
+        </label>
+        <label class="role-option">
+          <input type="radio" name="tipo_usuario" value="PRESTADOR">
+          <span><strong>Oferecer serviços</strong><small>Publicar serviços e responder às solicitações.</small></span>
+        </label>
+      </fieldset>
+      <label for="signup-name">Nome</label>
+      <input id="signup-name" name="nome" type="text" autocomplete="name" maxlength="120" required>
+      <label for="signup-email">E-mail</label>
+      <input id="signup-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <label for="signup-password">Senha</label>
+      <input id="signup-password" name="senha" type="password" autocomplete="new-password" minlength="12" required aria-describedby="signup-password-hint">
+      <p id="signup-password-hint" class="field-hint">Use pelo menos 12 caracteres.</p>
+      <label for="signup-confirm">Confirme a senha</label>
+      <input id="signup-confirm" name="confirmacao" type="password" autocomplete="new-password" required>
+      <button id="signup-submit" class="button" type="submit">Criar conta</button>
+    </form>
+    <p class="muted auth-switch">Já tem conta? <a class="text-link" href="entrar.html">Entrar</a></p>
+  </main>
+  <script src="js/api.js"></script>
+  <script src="js/sessao.js"></script>
+</body>
+</html>
