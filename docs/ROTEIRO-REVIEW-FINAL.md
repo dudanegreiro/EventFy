@@ -20,10 +20,11 @@
 
 | Cenário | Quando usar | Primeiro passo |
 |---|---|---|
-| **A. Máquina principal** | Cenário padrão, com a API e o protótipo executados localmente | `GET http://127.0.0.1:8000/api/health` |
-| **B. Segunda máquina** | Plano de falha da máquina principal (seção 6), preparada com o mesmo SHA e seed | O mesmo passo 0, na segunda máquina |
+| **A. Produção** | Se a implantação (#55, PR #126, `docs/OPERACAO.md` seção 8.3) tiver sido feita com o SHA fixado e a URL pública responder | `GET <URL pública>/api/health` |
+| **B. Máquina principal** | Se não houver produção no dia, ou como plano de falha de A (seção 6) | `GET http://127.0.0.1:8000/api/health` |
+| **C. Segunda máquina** | Plano de falha de B (seção 6), preparada com o mesmo SHA e seed | O mesmo passo 0, na segunda máquina |
 
-O roteiro da seção 4 é o mesmo nos dois cenários. A demonstração não depende de implantação pública nem de uma tag de release.
+O roteiro da seção 4 é o mesmo nos três cenários. Muda só o endereço. Os cenários B e C não dependem de implantação pública nem de uma tag de release.
 
 ## 3. Preparação
 
@@ -62,7 +63,7 @@ O roteiro da seção 4 é o mesmo nos dois cenários. A demonstração não depe
    python -m http.server 5500 --bind 127.0.0.1 --directory prototipo
    ```
 
-3. Confirmar que a API e as telas estão acessíveis nas duas máquinas antes de iniciar. A preparação é técnica; na apresentação, o primeiro passo mostrado continua sendo o health check.
+3. No cenário A, abrir a URL pública uns minutos antes, porque a primeira requisição depois de um tempo parado pode demorar, e conferir que a `version` do `/api/health` corresponde ao SHA fixado. Nos cenários B e C, confirmar que a API e as telas estão acessíveis nas duas máquinas antes de iniciar. A preparação é técnica; na apresentação, o primeiro passo mostrado continua sendo o health check.
 4. Abrir o navegador em janela anônima e deixar prontas três abas: **health**, **telas (porta 5500)** e **`/docs`** (Swagger da API).
 5. Pressionar `Ctrl+F5` nas telas. O servidor estático deixa o navegador guardar versões antigas do JavaScript.
 6. Separar as contas de demonstração (`docs/DATABASE.md`). Todas usam a senha `EventFyDemo123!`.
@@ -133,7 +134,7 @@ A segunda máquina é preparada na véspera com o **mesmo SHA**, as mesmas vers�
 | Banco indisponível ou dados alterados | Rodar `restore-demo-data.ps1`. Se falhar, trocar para a segunda máquina | 2 minutos |
 | Conta bloqueada por tentativas de login (`429`) | Rodar `DELETE FROM public.tentativa_login;` (seção 3.2, passo 6). Restaurar o banco não resolve. Se não der, usar a segunda máquina | 30 segundos |
 | Tela com comportamento antigo | `Ctrl+F5`. Se continuar, abrir em janela anônima | 30 segundos |
-| Erro de CORS no navegador | Conferir se as telas estão na porta 5500 e a API na 8000 | 30 segundos |
+| Erro de CORS no navegador | Nos cenários B e C, conferir se as telas estão na porta 5500 e a API na 8000. No cenário A, conferir se a origem das telas está em `CORS_ORIGINS`; se não estiver, trocar para o cenário B | 30 segundos |
 | As duas máquinas falham | Mostrar o resultado dos testes automatizados e o ensaio registrado, **dizendo que é registro e não execução ao vivo** | — |
 
 Registrar qualquer falha ocorrida: comando, mensagem de erro, ação tomada e resultado.
