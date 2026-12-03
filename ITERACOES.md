@@ -49,7 +49,7 @@ Foram integrados 51 PRs entre 29/11 e 03/12. Fonte: `gh pr list --state merged -
 - **Só em ramo intermediário:** 4 PRs. O #98, o #100 e o #101 vêm da Iteração 3; o conteúdo do #101 chegou ao `main` pelo #136. O #152 foi integrado no ramo do #151, que já tinha entrado no `main`, e o conteúdo chegou pelo #154.
 - **Issues fechadas na iteração:** 32, entre elas as EVT-07, EVT-09 (#29), EVT-14, EVT-15, EVT-17, EVT-18, EVT-20, EVT-21, EVT-35, EVT-40, EVT-41, EVT-44, EVT-45, EVT-46 e EVT-48. Fonte: `gh issue list --state closed --search "closed:>=2026-11-29"`.
 - **Pendente no fechamento:**
-  - a publicação em produção: nenhum serviço foi criado no Render, e a tag `v1.0.0` ainda aponta para `9ce40a8`. A #64 foi fechada pelo PR #149 antes da recriação da tag;
+  - a publicação em produção, **resolvida depois da contagem acima**: em 03/12, a aplicação foi publicada no plano gratuito do Render, com publicação manual e sem deploy automático (`docs/OPERACAO.md`, seção 8.4, PR #156), e a tag `v1.0.0` foi recriada como anotada em `f025d20`, com a Release `v1.0.0`. A #64 tinha sido fechada pelo PR #149 antes disso. O deploy pelo `deploy.yml` (seção 8.3) não foi executado contra o provedor;
   - o agendamento da rotina de expiração e finalização no provedor (#58);
   - a validação do manual por uma pessoa de fora (#59, `docs/OPERACAO.md`, seção 12.2);
   - a auditoria de dependências no CI (#49), que depende da permissão `workflow`;
@@ -336,6 +336,7 @@ Em 01/12, estavam no `main` 71 pontos (75%), 24 cumpriam a Definição de Pronto
 | 03/12, 08:32 | O PR #152 foi aprovado e integrado com base no ramo do #151, que já estava no `main` | O conteúdo não chegou ao `main` e foi levado pelo PR #154, integrado sem nova revisão | PRs #152 e #154 |
 | 03/12, 08:38 | O PR #125 (EVT-40) estava em conflito e carregava um commit da versão 1.0.0 | Foi substituído pelo PR #153, integrado sem revisão, e fechado | PRs #125 e #153 |
 | 03/12, 08:47 | A integração do PR #149 fechou a #64 antes da recriação da tag `v1.0.0` | A #64 aparece concluída sem os critérios da tag e da implantação | Issue #64 e PR #149 |
+| 03/12, 09:52 | O push da tag `v1.0.0` disparou o `deploy.yml`, que falhou na validação: o `git fetch origin main --tags` se recusou a sobrescrever a tag que o checkout já tinha baixado (`would clobber existing tag`) | O deploy por tag falha até o workflow usar `git fetch --force`. Alterar o workflow depende da permissão `workflow` | Run 47080270200 do `deploy.yml` |
 
 ### 4. Decisões para a próxima etapa
 
@@ -359,4 +360,5 @@ Em 01/12, estavam no `main` 71 pontos (75%), 24 cumpriam a Definição de Pronto
 - **2026-12-01:** registro das Iterações 2, 3 e 4 (parcial), tabela de evidências por iteração e retrospectiva do processo (#67): comparação com o `PROCESSO.md`, aderência e eficácia, velocidade e imprevistos, e decisões propostas. Autora: Thalita Menezes (@thalist).
 - **2026-12-01:** medição do pagamento das dívidas técnicas (#63), com a linha do tempo da #91 e a situação de #89 a #93. Autora: Thalita Menezes (@thalist).
 - **2026-12-02:** medição de #89 e #90, integradas pelos PRs #121 e #122. Autora: Thalita Menezes (@thalist).
+- **2026-12-03:** publicação de demonstração no Render, recriação da tag `v1.0.0` e falha do `deploy.yml` na tag, registradas nas pendências e nos imprevistos da Iteração 4. Autora: Thalita Menezes (@thalist).
 - **2026-12-03:** fechamento da Iteração 4 e atualização da retrospectiva do processo (#67) com os dados do fechamento: evidências, velocidade, imprevistos e situação das decisões. Autora: Thalita Menezes (@thalist).

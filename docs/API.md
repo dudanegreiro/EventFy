@@ -1,5 +1,7 @@
 # API REST — EventFy
 
+Este arquivo é o contrato da API do EventFy: rotas, papéis, corpos, respostas e códigos de erro. O projeto não tem uma pasta `contrato/` separada. A conformidade é verificada pelos testes de integração em `tests/`, que exercitam as rotas contra um PostgreSQL real, e pelo `scripts/conferir-fatos.py`, que compara as rotas do código com a tabela desta página. Não há um teste de contrato isolado por operação.
+
 A API do fluxo principal usa FastAPI, Psycopg 3 e PostgreSQL 17. O contrato OpenAPI e a interface Swagger ficam em `/openapi.json` e `/docs` quando o servidor esta em execucao.
 
 Cada reserva congela uma política de prazo contratual no momento da criação. Contratos criados antes de `2026-12-02T00:00:00Z` usam `pma-45d-v1` com 45 dias; contratos no corte ou posteriores usam `pma-60d-v2` com 60 dias. A resposta da reserva expõe `prazo_contratual_dias`, `prazo_contratual_politica` e `prazo_contratual_fim`. Essa evolução não altera o SLA operacional de expiração por falta de resposta, que permanece em 48 horas.

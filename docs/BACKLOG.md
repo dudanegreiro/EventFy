@@ -10,7 +10,7 @@ Este backlog organiza as lacunas encontradas ao comparar os capitulos 1 a 10 da 
 | Gustavo Leite Bringel (@GustavoBringel) | Dados e backend | Banco, API, regras de domínio e persistência |
 | Igor Anicezio Oliveira (@IgorAnicezioOliveira) | Arquitetura e integração | Arquitetura, decisões técnicas, consistência dos modelos e integrações |
 | Thalita Teixeira Menezes (@thalist) | Processos e qualidade | Processos, auditoria, testes de qualidade e evidências de iteração |
-| José Guilherme Costa Oliveira (@ZezinG14) | Interface e experiência | Telas, responsividade, protótipo executável e integração com API |
+| José Guilherme Costa Oliveira (@JoseGuilhermeCO) | Interface e experiência | Telas, responsividade, protótipo executável e integração com API |
 
 ## Estado atual e lacunas
 

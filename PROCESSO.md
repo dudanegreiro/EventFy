@@ -98,3 +98,4 @@ Com base no histórico e na necessidade de qualidade contínua:
 - **2026-08-20:** Versão inicial do processo de desenvolvimento (Capítulo 3).
 - **2026-10-21:** Ajuste na Definição de Pronto e inclusão das práticas de revisão e rastreabilidade (Capítulo 5 e 10).
 - **2026-10-28:** Inclusão da consistência dos requisitos e modelos como critério de pronto.
+- **2026-11-13:** Iterações associadas aos marcos sem datas fixas de encontro (review parcial após 2,5 iterações), Definição de Pronto revista e modelo de pull request com as lentes de revisão (commit `646528a`, Eduarda Negreiro). Esta entrada foi registrada em 03/12/2026, porque a alteração não tinha entrado no histórico.

@@ -66,15 +66,11 @@ pip show <pacote>   # campo "Required-by" indica quem trouxe a dependência
 
 ## 2. Auditoria automática
 
-### 2.1 No CI (fluxo proposto, ainda não ativo)
+### 2.1 No CI
 
-O fluxo está em [`ci/dependency-audit.yml`](./ci/dependency-audit.yml) e **ainda não está ativo**: criar arquivos em `.github/workflows/` exige a permissão `workflow` no token de quem publica, que não foi usada neste PR. Para ativá-lo, um PR de quem tenha essa permissão deve mover o arquivo:
+O fluxo está em [`.github/workflows/dependency-audit.yml`](../.github/workflows/dependency-audit.yml) e foi ativado em 03/12/2026 pelo PR #159. Até então ele ficava como proposta em `docs/ci/`, porque criar arquivos em `.github/workflows/` exige a permissão `workflow` no token de quem publica, e o arquivo foi criado pelo editor do GitHub.
 
-```powershell
-git mv docs/ci/dependency-audit.yml .github/workflows/dependency-audit.yml
-```
-
-Depois de ativado, o fluxo executa `pip-audit --strict` sobre `requirements-dev.txt` (e sobre `dev/requirements.txt`, quando existir):
+O fluxo executa `pip-audit --strict` sobre `requirements-dev.txt` (e sobre `dev/requirements.txt`, quando existir):
 
 - em todo pull request que altere um arquivo de dependências ou o próprio fluxo;
 - em todo *push* no `main` que altere esses arquivos;

@@ -47,7 +47,7 @@ A tabela abaixo unifica o vocabulário utilizado em todos os artefatos do projet
 
 O backlog está priorizado segundo a combinação dos métodos **MoSCoW**, **Risco Técnico** e **Dependência** (Seção 5.9 do livro).
 
-Os itens classificados como **Obrigatório** somam **21 pontos** de um total de **46 pontos estimados** (**45,7% do esforço**), respeitando o limite máximo de 60% recomendado pelo DSDM / Agile Business Consortium (2026) e preservando margem contra imprevistos.
+Os itens classificados como **Obrigatório** somam **21 pontos** de um total de **44 pontos estimados** (**47,7% do esforço**; o texto dizia 46 pontos e 45,7%, mas a soma das estimativas da tabela é 21 + 20 + 3 = 44, corrigido em 03/12/2026), respeitando o limite máximo de 60% recomendado pelo DSDM / Agile Business Consortium (2026) e preservando margem contra imprevistos.
 
 | Ordem | Item | Descrição Resumida | Origem | MoSCoW | Risco Técnico | Depende de | Estimativa (Pontos) |
 |:---:|---|---|:---:|:---:|:---:|:---:|:---:|
