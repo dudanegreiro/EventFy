@@ -1,0 +1,38 @@
+name: Monitoramento da producao
+
+# Consulta o /api/health da producao (docs/OPERACAO.md, secao 8.4).
+# O run fica vermelho se a API nao responder "ok", e as consultas mantem a
+# API acordada no plano gratuito do Render, que hiberna depois de ~15 min.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitoramento-producao
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: health check da producao
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APP_HEALTH_URL: https://eventfy-api-64th.onrender.com/api/health
+    steps:
+      - name: Consultar /api/health
+        run: |
+          for tentativa in 1 2 3 4 5 6; do
+            corpo=$(curl -sS -m 60 "$APP_HEALTH_URL" || true)
+            echo "Tentativa $tentativa: $corpo"
+            if echo "$corpo" | grep -q '"status":"ok"' && echo "$corpo" | grep -q '"database":"ok"'; then
+              echo "Producao no ar."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::A producao nao respondeu ok em /api/health."
+          exit 1
