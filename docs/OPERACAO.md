@@ -319,17 +319,25 @@ Para a review final, a aplicação foi publicada no plano gratuito do Render, se
 | `eventfy-api` | Web Service Python, gratuito, região Ohio | Build: `pip install -r requirements.txt`. Start: `python scripts/db_setup.py && python -m uvicorn eventfy_api.main:app --app-dir api --host 0.0.0.0 --port $PORT`. Health check: `/api/health` |
 | `eventfy` | Static Site | Build: `sed -i "s#http://127.0.0.1:8000#<URL da API>#" prototipo/js/api.js`. Diretório publicado: `prototipo` |
 
-Variáveis da API, definidas só no Render: `URL_DO_BANCO` (conexão interna do `eventfy-db`), `CHAVE_SECRETA_JWT` (gerada com `secrets.token_urlsafe(48)` e nunca exibida), `AMBIENTE=producao`, `VERSAO_APP=1.0.0`, `LOCAL_DOS_ARQUIVOS=/tmp/uploads`, `NIVEL_LOG=INFO`, `DURACAO_TOKEN_MINUTOS=30`, `PYTHON_VERSION=3.14.0` e `CORS_ORIGINS` com a URL do site.
+Variáveis da API, definidas só no Render: `URL_DO_BANCO` (conexão interna do `eventfy-db`), `CHAVE_SECRETA_JWT` (gerada com `secrets.token_urlsafe(48)` e nunca exibida), `AMBIENTE=producao`, `VERSAO_APP=v1.0.0` (igual ao nome da tag, que a Etapa 5 da seção 8.3 confere), `LOCAL_DOS_ARQUIVOS=/tmp/uploads`, `NIVEL_LOG=INFO`, `DURACAO_TOKEN_MINUTOS=30`, `PYTHON_VERSION=3.14.0` e `CORS_ORIGINS` com a URL do site.
 
 Diferenças em relação à seção 8.3:
 
 - As migrações rodam a cada início da API, e não no pré-deploy. O `db_setup.py` é idempotente, e a seção 8.3 já o executa duas vezes na validação.
-- Os serviços foram ligados ao repositório pela URL pública, sem o aplicativo do Render instalado no GitHub. Sem ele, o Render não recebe aviso de commits novos, e cada publicação é disparada à mão (painel ou API do Render, "Manual Deploy"). O deploy automático depende de a dona do repositório conectar o Render ao GitHub ou cadastrar o `RENDER_DEPLOY_HOOK_URL` no GitHub Environment para o `deploy.yml` (seção 8.3).
+- A publicação é feita pelo `deploy.yml` da seção 8.3, por tag `vX.Y.Z` ou pelo botão "Run workflow", com os segredos do Environment `producao` cadastrados em 03/12/2026 (`RENDER_API_KEY`, `RENDER_SERVICE_ID` e `APP_HEALTH_URL`). Os serviços foram ligados ao repositório pela URL pública, sem o aplicativo do Render no GitHub, então um merge no `main` não publica sozinho: só versões marcadas vão para produção.
 - Os anexos ficam em `/tmp` e se perdem a cada deploy, porque não há disco persistente.
 - A API hiberna depois de cerca de 15 minutos sem uso, e a primeira requisição pode levar até 1 minuto.
 - Não há Cron Job, então a rotina agendada (#58) não roda no provedor. A expiração ao consultar continua valendo.
 
 Evidência da publicação, em 03/12/2026: commit `e89eaa5` do `main`, migrações `V1` a `V9`. O `GET /api/health` respondeu `200` com `"status": "ok"`, `"version": "1.0.0"`, `"environment": "producao"` e `"database": "ok"`. A requisição de pré-voo de CORS a partir da origem do site foi aceita, o catálogo listou o serviço de demonstração e o login da conta `organizador.demo@eventfy.local` emitiu o token. O merge do PR #155 não gerou deploy automático, o que confirmou a limitação descrita acima.
+
+Deploy pelo pipeline, em 03/12/2026: o `deploy.yml` da seção 8.3 validou a tag `v1.0.0`, publicou o commit `f025d20` pela API do Render e conferiu o `/api/health` (`"version": "v1.0.0"`, `"database": "ok"`). Run verde: https://github.com/dudanegreiro/EventFy/actions/runs/47101788281. Os runs anteriores, vermelhos, revelaram dois defeitos do workflow, corrigidos nos PRs #158 e #163 (`docs/RELEASE.md`).
+
+**Endereços:** site `https://eventfy-g9yd.onrender.com`, API `https://eventfy-api-64th.onrender.com`. O banco gratuito expira em **02/01/2027**. Antes disso, faça o backup (seção 7.2, com a conexão externa) e decida entre migrar para um plano pago ou encerrar (seção 11).
+
+**Monitoramento:** o workflow `Monitoramento da producao` (`.github/workflows/monitoramento-producao.yml`) consulta o `/api/health` a cada 5 minutos. O run fica vermelho se a API não responder `ok`, e as consultas mantêm a API acordada no plano gratuito. O GitHub pode atrasar execuções agendadas, então a primeira requisição depois de um intervalo longo ainda pode demorar.
+
+**Dados de demonstração publicados** (fictícios, mesma senha das contas de `docs/DATABASE.md`): além das três contas do seed, há os organizadores `marina.costa`, `rafael.lima` e `ana.souza` e os prestadores `sabores.cerrado`, `palmas.someluz`, `espaco.lagoazul`, `equipe.pronta`, `flor.jalapao` e `lente.viva`, todos `@eventfy.local`, com 15 serviços em 6 categorias, 6 eventos e reservas em todos os estados possíveis pela API. Eles foram criados pelas rotas públicas da API em 03/12/2026, e não por migração. Por isso não existem num banco local novo.
 
 ## 9. Incidentes: procedimento inicial
 
@@ -402,7 +410,7 @@ Em 01/12/2026, em um **clone limpo** do commit `e03db09`, em Windows com Python 
 
 Em 02/12/2026, no commit `0432bea`, foram repetidos os pontos que mudaram com os PRs #110, #116 e #121: o health check com o banco no ar (`200`), parado (`503` em cerca de 3 segundos), com senha errada (`503`) e com chave curta (`500`); o formato das linhas de log, o `X-Request-ID` e os alertas `CRITICAL`; e o bloqueio de login na quinta senha errada (`429`, `Retry-After: 900`), com outra conta entrando normalmente e o desbloqueio de uma conta só pelo comando da tabela 9.2.
 
-Os passos acima não foram repetidos depois da migração `V9` (PR #146) nem do procedimento da seção 8.3 (PR #126). O procedimento da seção 8.3 ainda não foi executado contra o provedor. Em 03/12/2026, a aplicação foi publicada no plano gratuito do Render, pelo procedimento simplificado da seção 8.4.
+Os passos acima não foram repetidos depois da migração `V9` (PR #146) nem do procedimento da seção 8.3 (PR #126). Em 03/12/2026, a aplicação foi publicada no plano gratuito do Render (seção 8.4), e o procedimento da seção 8.3 foi executado contra o provedor com sucesso ([run](https://github.com/dudanegreiro/EventFy/actions/runs/47101788281)).
 
 ### 12.2 Validação por uma pessoa de fora
 
@@ -414,13 +422,13 @@ O critério "uma pessoa de fora consegue seguir o manual" **só se cumpre quando
 
 ### 12.3 O que depende de outro trabalho
 
-Situação em 03/12/2026, no commit `e89eaa5` do `main`.
+Situação em 06/12/2026, no `main` depois da tag `v1.0.0`.
 
 | Item | Situação e dependência |
 |---|---|
 | Procedimento repetível de implantação (seção 8.3) | Integrado pelo PR #126 (EVT-35, #55): `render.yaml`, `.github/workflows/deploy.yml` e `scripts/deploy_preflight.py` |
-| Criação do serviço e do banco no Render a partir do `render.yaml`, credenciais no GitHub Environment `producao` (`RENDER_API_KEY`, `RENDER_SERVICE_ID`, `APP_HEALTH_URL`) e primeira execução da seção 8.3 | Pendente. A publicação de demonstração no plano gratuito foi feita pela seção 8.4, sem o `deploy.yml` |
-| Recriação da tag `v1.0.0` no commit final do `main` (a tag existente aponta para `9ce40a8`) | Publicação em produção, porque o envio de uma tag `v*.*.*` dispara o `deploy.yml`. A versão `1.0.0` já está no código e no `CHANGELOG.md` (PR #149) |
+| Criação do serviço e do banco no Render a partir do `render.yaml`, credenciais no GitHub Environment `producao` (`RENDER_API_KEY`, `RENDER_SERVICE_ID`, `APP_HEALTH_URL`) e primeira execução da seção 8.3 | Feita em 03/12/2026 no plano gratuito (seção 8.4), sem o `render.yaml`, que usa planos pagos. Os segredos do Environment `producao` foram cadastrados, e o `deploy.yml` publicou a `v1.0.0` |
+| Recriação da tag `v1.0.0` no commit final do `main` | Feita em 03/12/2026, no commit `f025d20`, com a Release (`docs/RELEASE.md`) |
 | Agendamento da rotina de expiração e finalização (`python -m eventfy_api.scheduled_jobs --once`, seções 2 e 9.2) no provedor | EVT-38 (#58). A rotina está no `main` (PR #117), assim como a expiração ao consultar e a rota `POST /api/jobs/reservas/expiracoes` (EVT-21, #41, fechada). O `render.yaml` ainda não declara o agendamento |
 | Periodicidade do backup e retenção (7.2, 11) | Definição da equipe e validação jurídica, conforme `DADOS-PESSOAIS.md` |
 | Validação por uma pessoa de fora (12.2) | Uma pessoa que não participou do projeto |

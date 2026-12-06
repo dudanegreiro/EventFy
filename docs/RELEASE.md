@@ -39,8 +39,15 @@ Invoke-RestMethod http://127.0.0.1:8000/api/health
 (Invoke-RestMethod http://127.0.0.1:8000/openapi.json).info.version
 ```
 
-Resultado esperado: o health check responde `status: ok`, `version: 1.0.0` e `database: ok`, e o `/openapi.json` mostra `1.0.0`. Se o ambiente definir `VERSAO_APP`, ela precisa ser `1.0.0`.
+Resultado esperado: o health check responde `status: ok`, `version: 1.0.0` e `database: ok`, e o `/openapi.json` mostra `1.0.0`. Se o ambiente definir `VERSAO_APP`, ela precisa ser `1.0.0`. Na produção, a `VERSAO_APP` é `v1.0.0`, com o "v", porque a Etapa 5 do `deploy.yml` confere a versão do `/api/health` contra o nome da tag.
 
 ## Implantação
 
 O ambiente implantado deve ser construído a partir da tag `v1.0.0`, e nunca do `main` ou de outro ramo. A plataforma é o Render (ADR-05, [`PLATAFORMA-IMPLANTACAO.md`](./PLATAFORMA-IMPLANTACAO.md)). O procedimento repetível de implantação é a EVT-35 (#55). Enquanto ele não estiver integrado, a demonstração usa a máquina local na tag `v1.0.0`, como prevê o plano de falha do roteiro da review final (#65).
+
+## Registro da publicação
+
+- **03/12/2026:** tag `v1.0.0` recriada como anotada no commit `f025d20` e [Release](https://github.com/dudanegreiro/EventFy/releases/tag/v1.0.0) publicada.
+- O primeiro push da tag disparou o `deploy.yml`, que falhou ao baixar a tag de novo (`would clobber existing tag`). A correção entrou no PR #158.
+- O deploy da tag pelo botão "Run workflow" publicou o commit exato no Render, mas a conferência final falhou porque o job de implantação não baixava o código. A correção entrou no PR #163.
+- **Deploy verde de ponta a ponta:** [run 47101788281](https://github.com/dudanegreiro/EventFy/actions/runs/47101788281). O `/api/health` respondeu `{"status":"ok","version":"v1.0.0","environment":"producao","database":"ok"}`.

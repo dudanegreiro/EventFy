@@ -4,22 +4,34 @@
 
 **Plataforma web para centralização de serviços e estruturas para gestão de eventos**
 
-[![Status](https://img.shields.io/badge/status-em%20desenvolvimento-yellow)](#)
+[![Status](https://img.shields.io/badge/status-v1.0.0%20em%20produção-brightgreen)](https://eventfy-g9yd.onrender.com)
 [![Licença](https://img.shields.io/badge/licença-pendente-lightgrey)](#-licença)
 [![UFT](https://img.shields.io/badge/UFT-Câmpus%20Palmas-blue)](#)
 [![Disciplina](https://img.shields.io/badge/disciplina-Engenharia%20de%20Software-green)](#)
 
 </div>
 
-## Baseline e operação
+## 🌐 Acesse o EventFy
 
-A documentação de entrega foi conferida contra o `main` no commit `66cc586` (03/12/2026). Essa baseline inclui a API FastAPI, autenticação, moderação administrativa, migrações V1 a V8, o contrato em [`docs/API.md`](./docs/API.md), testes PostgreSQL e o protótipo estático. Ela não representa uma release publicada: a tag `v1.0.0` ainda aponta para o commit antigo `9ce40a8`; a substituição está pendente no PR [#149](https://github.com/dudanegreiro/EventFy/pull/149).
+| O quê | Endereço |
+|---|---|
+| **Site (produção)** | **https://eventfy-g9yd.onrender.com** |
+| Saúde da API, com versão e banco | https://eventfy-api-64th.onrender.com/api/health |
+| Documentação interativa da API (Swagger) | https://eventfy-api-64th.onrender.com/docs |
+| Versão publicada | [Release `v1.0.0`](https://github.com/dudanegreiro/EventFy/releases/tag/v1.0.0) |
+| Último deploy pelo pipeline | [Deploy Repetível da `v1.0.0`](https://github.com/dudanegreiro/EventFy/actions/runs/47101788281) |
 
-Pré-requisitos: Git 2.x, Python 3.14, PostgreSQL 17.x, `psql` e `createdb` no `PATH`. Instale as dependências com `python -m pip install -r requirements-dev.txt`, copie `.env.example` para `.env` e configure somente valores locais para `URL_DO_BANCO`, `CHAVE_SECRETA_JWT` e `LOCAL_DOS_ARQUIVOS`. O repositório não deve conter segredos ou dados pessoais reais.
+A aplicação está no plano gratuito do Render. Depois de um tempo sem uso, a API pode levar até um minuto para responder à primeira requisição. As contas de demonstração e a senha estão em [`docs/DATABASE.md`](./docs/DATABASE.md), e as contas extras do banco publicado estão em [`docs/OPERACAO.md`](./docs/OPERACAO.md), seção 8.4. Todos os dados são fictícios.
 
-Aplique as migrações com `scripts/db-setup.ps1 -Username eventfy_dev`; o script registra checksums e aplica as versões pendentes em ordem. Execute `pytest -q` contra um banco de testes descartável. A contagem muda a cada PR; a da baseline avaliada está em [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md). Inicie a API com `uvicorn eventfy_api.main:app --app-dir api --env-file .env --reload` e confira `/api/health` e `/docs`.
+## Versão, CI/CD e operação
 
-A operação, os limites e a conferência cruzada estão em [`docs/README_ENTREGA.md`](./docs/README_ENTREGA.md) e [`docs/CONFERENCIA_CRUZADA.md`](./docs/CONFERENCIA_CRUZADA.md).
+A versão de entrega é a tag anotada `v1.0.0` (commit `f025d20`), descrita em [`docs/RELEASE.md`](./docs/RELEASE.md).
+
+- **CI** (`.github/workflows/`): a cada PR rodam os testes contra PostgreSQL (`ci.yml`), formatação, lint, build e cobertura (`quality.yml`) e a busca por segredos (`secrets-check.yml`). A auditoria de dependências (`dependency-audit.yml`) roda quando as dependências mudam e toda semana.
+- **CD** (`deploy.yml`): a partir de uma tag `vX.Y.Z` ou do botão "Run workflow", o pipeline confere que o commit está no `main`, refaz o build, valida a configuração, aplica as migrações duas vezes, roda a suíte, manda o Render publicar o commit exato e confere a versão no `/api/health`.
+- **Operação:** instalação, verificação, backup, restauração, publicação, incidentes e encerramento estão em [`docs/OPERACAO.md`](./docs/OPERACAO.md). O pacote de entrega está em [`docs/README_ENTREGA.md`](./docs/README_ENTREGA.md).
+
+Para rodar localmente, os pré-requisitos são Git 2.x, Python 3.14 e PostgreSQL 17.x, com `psql` e `createdb` no `PATH`. Instale com `python -m pip install -r requirements-dev.txt`, copie `.env.example` para `.env` com valores locais, aplique as migrações com `scripts/db-setup.ps1 -Username eventfy_dev` e rode `pytest -q` contra um banco de testes descartável. O passo a passo completo está na seção 5 do manual.
 
 ---
 

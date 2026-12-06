@@ -1,5 +1,7 @@
 # Conferência cruzada — pacote de entrega
 
+> **Atualização de 06/12/2026:** depois desta conferência, a tag `v1.0.0` foi recriada em `f025d20`, a aplicação foi publicada no Render e o `deploy.yml` foi executado com sucesso ([run](https://github.com/dudanegreiro/EventFy/actions/runs/47101788281)). A linha "Versão e changelog" abaixo descreve a situação de antes. A situação atual está em `docs/RELEASE.md` e na seção 8.4 de `docs/OPERACAO.md`.
+
 Esta conferência avalia o código de `main` no commit `66cc586` (03/12/2026). A documentação deste pacote foi alinhada a essa baseline. A atualização da matriz de requisitos está no PR #151 e deve ser integrada antes deste PR.
 
 | Evidência | Fontes comparadas | Como conferir | Resultado |

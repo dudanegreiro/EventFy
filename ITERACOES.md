@@ -10,7 +10,7 @@ Este arquivo registra, por iteração, **o que a equipe planejou, o que concluiu
 - Datas e horários estão em UTC, como o GitHub exibe. Dados coletados em **24/11/2026, por volta de 17h30 UTC**.
 - Quem atualiza: Thalita (@thalist), com apoio de todos (issues #31 e #67). Toda alteração entra por Pull Request revisado por outra pessoa.
 
-> **Estado deste arquivo:** atualizado em 03/12/2026, com dados coletados por volta de 9h UTC. As quatro iterações estão registradas, e a Iteração 4 foi fechada. A retrospectiva do processo (#67) recebeu os dados do fechamento; falta a observação do usuário na demonstração de 03/12. Itens marcados com **[A CONFIRMAR]** dependem de uma resposta da equipe e não foram preenchidos por suposição.
+> **Estado deste arquivo:** atualizado em 03/12/2026, com dados coletados por volta de 9h UTC. As quatro iterações estão registradas, e a Iteração 4 foi fechada. A retrospectiva do processo (#67) recebeu os dados do fechamento; a observação da demonstração de 03/12 foi registrada em 06/12. Itens marcados com **[A CONFIRMAR]** dependem de uma resposta da equipe e não foram preenchidos por suposição.
 
 ---
 
@@ -49,7 +49,7 @@ Foram integrados 51 PRs entre 29/11 e 03/12. Fonte: `gh pr list --state merged -
 - **Só em ramo intermediário:** 4 PRs. O #98, o #100 e o #101 vêm da Iteração 3; o conteúdo do #101 chegou ao `main` pelo #136. O #152 foi integrado no ramo do #151, que já tinha entrado no `main`, e o conteúdo chegou pelo #154.
 - **Issues fechadas na iteração:** 32, entre elas as EVT-07, EVT-09 (#29), EVT-14, EVT-15, EVT-17, EVT-18, EVT-20, EVT-21, EVT-35, EVT-40, EVT-41, EVT-44, EVT-45, EVT-46 e EVT-48. Fonte: `gh issue list --state closed --search "closed:>=2026-11-29"`.
 - **Pendente no fechamento:**
-  - a publicação em produção, **resolvida depois da contagem acima**: em 03/12, a aplicação foi publicada no plano gratuito do Render, com publicação manual e sem deploy automático (`docs/OPERACAO.md`, seção 8.4, PR #156), e a tag `v1.0.0` foi recriada como anotada em `f025d20`, com a Release `v1.0.0`. A #64 tinha sido fechada pelo PR #149 antes disso. O deploy pelo `deploy.yml` (seção 8.3) não foi executado contra o provedor;
+  - a publicação em produção, **resolvida depois da contagem acima**: em 03/12, a aplicação foi publicada no plano gratuito do Render, (`docs/OPERACAO.md`, seção 8.4, PR #156), e a tag `v1.0.0` foi recriada como anotada em `f025d20`, com a Release `v1.0.0`. A #64 tinha sido fechada pelo PR #149 antes disso. Depois das correções dos PRs #158 e #163, o `deploy.yml` publicou a `v1.0.0` de ponta a ponta (https://github.com/dudanegreiro/EventFy/actions/runs/47101788281);
   - o agendamento da rotina de expiração e finalização no provedor (#58);
   - a validação do manual por uma pessoa de fora (#59, `docs/OPERACAO.md`, seção 12.2);
   - a auditoria de dependências no CI (#49), que depende da permissão `workflow`;
@@ -349,7 +349,7 @@ Em 01/12, estavam no `main` 71 pontos (75%), 24 cumpriam a Definição de Pronto
 | Primeira revisão em até 24 h, com revezamento entre as 5 pessoas | Thalita acompanha; todos revisam | Mediana e parcela em até 24 h por iteração (tabela de evidências), e nenhuma pessoa com mais de 40% das revisões | Em 03/12 e a cada iteração | Parcial: mediana de 3 h 14 min e 24 de 26 em até 24 h, mas 48% das revisões são da Thalita e nenhuma é da Eduarda |
 | Decidir a duração das iterações (manter 2 semanas ou registrar 3 a 4 dias) e dar pontos a todo item antes de entrar na iteração | Eduarda, com a Thalita | Nova entrada no histórico do `PROCESSO.md`, e 100% dos cartões da iteração com pontos no planejamento | Início da próxima iteração | Não feita: o `PROCESSO.md` não muda desde 13/11 |
 
-**Observação do usuário na demonstração:** [A PREENCHER] (a demonstração é em 03/12).
+**Observação do usuário na demonstração:** a review final foi apresentada em 03/12/2026, com o sistema em produção. Segundo o relato da equipe, o professor deu um retorno positivo, e nenhuma correção foi pedida. A conferência completa do projeto pelo professor está marcada para 07/12/2026.
 
 ---
 

@@ -12,11 +12,10 @@
 
 - **Modelo escolhido:** **PaaS (Platform-as-a-Service)** compatível com a capacidade de manutenção de uma equipe acadêmica de 5 estudantes sem equipe dedicada de infraestrutura.
 - **Provedor escolhido:** **Render** (`https://render.com`).
-- **URLs convencionadas (provisionamento executado na `EVT-35`, `#55`):**
-  - **Produção:** `https://eventfy-api.onrender.com` (health check em `https://eventfy-api.onrender.com/api/health`)
-  - **Homologação:** `https://eventfy-homolog.onrender.com` (health check em `https://eventfy-homolog.onrender.com/api/health`)
-  - *Nota de transparência:* caso o subdomínio `eventfy-api` já esteja reservado no momento do provisionamento na `EVT-35`, a URL definitiva será atualizada nesta tabela e em `OPERACAO.md` antes da review final (`EVT-45`).
-
+- **URLs publicadas em 03/12/2026** (plano gratuito; ver `OPERACAO.md`, seção 8.4):
+  - **Site:** `https://eventfy-g9yd.onrender.com`
+  - **API:** `https://eventfy-api-64th.onrender.com` (health check em `https://eventfy-api-64th.onrender.com/api/health`)
+  - **Homologação:** não provisionada. As URLs `eventfy-api.onrender.com` e `eventfy-homolog.onrender.com`, convencionadas antes do provisionamento, não foram usadas: o Render acrescenta um sufixo ao nome quando o subdomínio já existe.
 ---
 
 ## 2. Critérios de Avaliação e Comparativo de Alternativas
