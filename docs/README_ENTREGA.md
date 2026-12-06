@@ -1,12 +1,12 @@
 # Pacote de entrega e encerramento — EventFy
 
-Esta documentação descreve como obter, instalar, operar, evoluir e desativar a baseline de `main` no commit `66cc586` (03/12/2026). Ela não declara uma release ou implantação em nuvem concluída.
+Esta documentação descreve como obter, instalar, operar, evoluir e desativar o EventFy na versão `v1.0.0` (tag anotada no commit `f025d20`, 03/12/2026). A versão está publicada em https://eventfy-g9yd.onrender.com (API em https://eventfy-api-64th.onrender.com), pelo pipeline `deploy.yml` ([run](https://github.com/dudanegreiro/EventFy/actions/runs/47101788281)).
 
 ## Estado da baseline
 
 A baseline contém a API FastAPI, autenticação com bloqueio de login, moderação administrativa, as migrações versionadas de `db/migrations/`, PostgreSQL 17 e o protótipo ligado à API. O contrato está em [`API.md`](./API.md).
 
-A tag remota `v1.0.0` ainda aponta para o commit antigo `9ce40a8`. A preparação da versão e a substituição dessa tag estão pendentes no [PR #149](https://github.com/dudanegreiro/EventFy/pull/149); por isso, a tag não identifica a baseline descrita aqui.
+A tag `v1.0.0` foi recriada em 03/12/2026 no commit `f025d20`, com a [Release](https://github.com/dudanegreiro/EventFy/releases/tag/v1.0.0). O procedimento está em [`RELEASE.md`](./RELEASE.md).
 
 ## Pacote de documentos
 
@@ -76,7 +76,6 @@ Siga a sequência da seção 11 de [`OPERACAO.md`](./OPERACAO.md): comunique o e
 
 ## Limites e dependências pendentes
 
-- O procedimento repetível de implantação no Render foi integrado pelo [PR #126](https://github.com/dudanegreiro/EventFy/pull/126) e está em [`OPERACAO.md`](./OPERACAO.md), seção 8.3 (`render.yaml` e `.github/workflows/deploy.yml`). A publicação em nuvem depende de criar o serviço e os segredos no Render e no GitHub; até isso ser feito, os passos acima são locais.
+- A publicação está no plano gratuito do Render (`OPERACAO.md`, seção 8.4): a API hiberna sem uso, os anexos ficam em `/tmp` e se perdem a cada deploy, não há homologação e o banco gratuito expira em 02/01/2027. A topologia completa, com disco e Cron Job, está no `render.yaml` e exige plano pago.
 - A rotina de expiração e finalização (`scheduled_jobs`, EVT-38, #58) está no `main`. No ambiente implantado, ela ainda precisa ser agendada no provedor.
-- A release `v1.0.0` depende do [PR #149](https://github.com/dudanegreiro/EventFy/pull/149); a tag existente continua apontando para `9ce40a8`.
 - A conferência por uma pessoa de fora do projeto ainda deve ser registrada na seção 12.2 de `OPERACAO.md`.

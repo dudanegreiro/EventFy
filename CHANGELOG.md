@@ -10,6 +10,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.
 
 ### Adicionado
 - EVT-13 (#33) — Tela de criação de conta no protótipo (`prototipo/cadastro.html`), com escolha entre organizador e prestador, validação da senha e da confirmação, mensagem clara para e-mail já cadastrado e entrada automática depois do cadastro (RF01).
+- EVT-29 (#49) — Auditoria de dependências ativa no CI (`.github/workflows/dependency-audit.yml`, PR #159): `pip-audit --strict` quando as dependências mudam, toda semana e sob demanda.
+- EVT-39 (#59) — Canal e horário de atendimento no `docs/OPERACAO.md` (seção 10) e roteiro de validação do manual por uma pessoa de fora em `docs/VALIDACAO-OPERACAO-EXTERNA.md` (PR #162).
+- Monitoramento da produção (`.github/workflows/monitoramento-producao.yml`): consulta o `/api/health` a cada 5 minutos e mantém a API acordada no plano gratuito.
+
+### Corrigido
+- EVT-35 (#55) — `deploy.yml`: o fetch da tag deixa de falhar com `would clobber existing tag` (PR #158), e o job de implantação passa a baixar o commit validado antes de conferir o `/api/health` (PR #163). Com as duas correções, a `v1.0.0` foi publicada pelo pipeline.
+
+### Alterado
+- Documentação alinhada à publicação e à tag `v1.0.0`: `README.md` com os endereços de produção, `docs/README_ENTREGA.md`, `docs/RELEASE.md`, `docs/PLATAFORMA-IMPLANTACAO.md`, `docs/OPERACAO.md` (seção 8.4), matriz de escopo, iterações e roteiro da review (PR #160 e este).
 
 ---
 
