@@ -163,7 +163,9 @@ jobs:
     needs: validar-artefato
     if: needs.validar-artefato.outputs.executar_deploy == 'true'
     runs-on: ubuntu-latest
-    environment: ${{ needs.validar-artefato.outputs.ambiente }}
+    environment:
+      name: ${{ needs.validar-artefato.outputs.ambiente }}
+      url: ${{ needs.validar-artefato.outputs.ambiente == 'producao' && 'https://eventfy-g9yd.onrender.com' || '' }}
 
     steps:
       - name: Checkout do commit validado
