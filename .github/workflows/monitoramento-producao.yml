@@ -1,38 +1,72 @@
 name: Monitoramento da producao
 
 # Consulta o /api/health da producao (docs/OPERACAO.md, secao 8.4).
-# O run fica vermelho se a API nao responder "ok", e as consultas mantem a
-# API acordada no plano gratuito do Render, que hiberna depois de ~15 min.
+# O GitHub nao garante a frequencia de execucoes agendadas e descarta muitas
+# delas. Por isso cada execucao fica ativa por ate 5 h 40 min e consulta a API
+# a cada 5 minutos. O agendamento de hora em hora so precisa acertar um disparo
+# para cobrir o periodo. Se outra execucao ja estiver ativa, a nova termina na
+# hora, sem erro. O run fica vermelho se a API nao responder "ok".
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "17 * * * *"
+    - cron: "47 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: monitoramento-producao
-  cancel-in-progress: false
+  actions: read
 
 jobs:
   health:
     name: health check da producao
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 350
     env:
       APP_HEALTH_URL: https://eventfy-api-64th.onrender.com/api/health
+      DURACAO_MINUTOS: "340"
+      INTERVALO_SEGUNDOS: "300"
     steps:
-      - name: Consultar /api/health
+      - name: Verificar se ja existe monitoramento ativo
+        id: ativo
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          for tentativa in 1 2 3 4 5 6; do
-            corpo=$(curl -sS -m 60 "$APP_HEALTH_URL" || true)
-            echo "Tentativa $tentativa: $corpo"
-            if echo "$corpo" | grep -q '"status":"ok"' && echo "$corpo" | grep -q '"database":"ok"'; then
-              echo "Producao no ar."
-              exit 0
+          # Outra execucao ativa, iniciada antes desta e ha menos de 5 horas,
+          # ja cobre o periodo. Perto do fim dela, esta assume a sequencia.
+          limite=$(( $(date +%s) - 300 * 60 ))
+          ativo=$(gh run list -R "$GITHUB_REPOSITORY" \
+            --workflow monitoramento-producao.yml --status in_progress \
+            --json databaseId,startedAt \
+            --jq ".[] | select(.databaseId < $GITHUB_RUN_ID) | select((.startedAt | fromdateiso8601) > $limite) | .databaseId" | head -n 1)
+          if [ -n "$ativo" ]; then
+            echo "O monitoramento ja esta ativo no run $ativo. Esta execucao termina aqui."
+            echo "continuar=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "continuar=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Consultar /api/health a cada 5 minutos
+        if: steps.ativo.outputs.continuar == 'true'
+        run: |
+          consultar() {
+            for tentativa in 1 2 3; do
+              corpo=$(curl -sS -m 60 "$APP_HEALTH_URL" || true)
+              if echo "$corpo" | grep -q '"status":"ok"' && echo "$corpo" | grep -q '"database":"ok"'; then
+                echo "$(date -u +%H:%M) UTC ok: $corpo"
+                return 0
+              fi
+              echo "$(date -u +%H:%M) UTC tentativa $tentativa sem resposta ok: $corpo"
+              sleep 20
+            done
+            return 1
+          }
+          fim=$(( $(date +%s) + DURACAO_MINUTOS * 60 ))
+          while :; do
+            if ! consultar; then
+              echo "::error::A producao nao respondeu ok em /api/health."
+              exit 1
             fi
-            sleep 20
+            [ $(( $(date +%s) + INTERVALO_SEGUNDOS )) -ge "$fim" ] && break
+            sleep "$INTERVALO_SEGUNDOS"
           done
-          echo "::error::A producao nao respondeu ok em /api/health."
-          exit 1
+          echo "Producao no ar durante toda a janela de monitoramento."
